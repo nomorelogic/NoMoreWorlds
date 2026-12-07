@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Until 1.0.0, any version may break the protocol, the file formats or the
 configuration.
 
-## [0.1.0] - YYYY-MM-DD
+## [0.1.0] - 2026-12-08
 
 First public source release. Experimental: see "Status" in README.md.
 

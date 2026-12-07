@@ -1,0 +1,3 @@
+This file enables portable mode: resources, data, logs and the optional
+NoMoreWorlds.cfg are all kept in this folder (the parent of bin/ and etc/).
+Delete it to use the system/user locations instead (see README.txt).

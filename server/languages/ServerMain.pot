@@ -1,0 +1,102 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: nmworlds:i18n.rsconready
+msgid "Console ready: \"help\" for the commands, \"quit\" to stop the server"
+msgstr ""
+
+#: nmworlds:i18n.rsconcommands
+msgid "Commands:"
+msgstr ""
+
+#: nmworlds:i18n.rsconhelplist
+msgid "running games"
+msgstr ""
+
+#: nmworlds:i18n.rsconhelpnew
+msgid "new game from an initial world"
+msgstr ""
+
+#: nmworlds:i18n.rsconhelpresume
+msgid "resume a saved game (or all of them)"
+msgstr ""
+
+#: nmworlds:i18n.rsconhelpsave
+msgid "save the snapshot (the game keeps running)"
+msgstr ""
+
+#: nmworlds:i18n.rsconhelppause
+msgid "save the snapshot and remove the game from RAM"
+msgstr ""
+
+#: nmworlds:i18n.rsconhelpdrop
+msgid "delete the game from RAM and disk (asks for confirmation)"
+msgstr ""
+
+#: nmworlds:i18n.rsconhelphelp
+msgid "this list"
+msgstr ""
+
+#: nmworlds:i18n.rsconhelpquit
+msgid "stop the server"
+msgstr ""
+
+#: nmworlds:i18n.rsconnogames
+msgid "no games running"
+msgstr ""
+
+#: nmworlds:i18n.rsconbadparam
+msgid "invalid parameter for \"%s\" - see help"
+msgstr ""
+
+#: nmworlds:i18n.rsconunknowncmd
+msgid "unknown command: \"%s\" - see help"
+msgstr ""
+
+#: nmworlds:i18n.rscondropconfirm
+msgid "Delete game %d from RAM and disk? It cannot be undone."
+msgstr ""
+
+#: nmworlds:i18n.rsconyeskey
+msgid "y"
+msgstr ""
+
+#: nmworlds:i18n.rsconyesnohint
+msgid "(y/N)"
+msgstr ""
+
+#: nmworlds:i18n.rsconcancelled
+msgid "cancelled"
+msgstr ""
+
+#: nmworlds:i18n.rsconstdinclosed
+msgid "stdin closed: stopping the server"
+msgstr ""
+
+#: nmworlds:i18n.rsconcmderror
+msgid "ERROR in command: %s: %s"
+msgstr ""
+
+#: nmworlds:i18n.rscongamestarted
+msgid "game %d started from world %d"
+msgstr ""
+
+#: nmworlds:i18n.rsconworldfailed
+msgid "world %d: no game started - see the log"
+msgstr ""
+
+#: nmworlds:i18n.rscongamesrunning
+msgid "games running: %d"
+msgstr ""
+
+#: nmworlds:i18n.rscongamedone
+msgid "game %d: done"
+msgstr ""
+
+#: nmworlds:i18n.rscongamefailed
+msgid "game %d: failed - see the log"
+msgstr ""
+

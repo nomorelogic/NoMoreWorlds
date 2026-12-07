@@ -1,0 +1,240 @@
+NoMoreWorlds rel. 0.1.0 - deploy di test
+=========================================
+
+
+Attenzione
+----------
+Questa è una versione sperimentale e di test: le procedure presenti
+dovrebbero funzionare, ma non è adatta alla produzione e può contenere bug.
+
+In questa versione non c'è autenticazione: chi conosce l'URL può
+collegarsi e guidare una creatura.
+Non diffondere l'indirizzo e spegnere il server finito il test.
+
+
+Pacchetti
+---------
+Ogni release ha due pacchetti con lo stesso server:
+
+  NoMoreWorlds-VER-x86_64-linux-portable.tar.gz
+      portatile: tutto resta nella cartella estratta (risorse,
+      configurazione, dati, log). Non serve root. Il modo più semplice
+      per provarlo.
+
+  NoMoreWorlds-VER-x86_64-linux.tar.gz
+      di sistema: installato in /opt, /usr/local o ~/.local, con la
+      configurazione in /etc o ~/.config e dati e log nelle posizioni
+      standard.
+
+(VER è la versione, es. 0.1.0.)
+
+
+Contenuto dei pacchetti
+-----------------------
+Comune a entrambi i pacchetti:
+  bin/nomoreworlds-server        il server
+  share/NoMoreWorlds/            risorse in sola lettura: mondi iniziali,
+                                 definizioni
+  etc/NoMoreWorlds.cfg.example   file di configurazione completo di tutte
+                                 le opzioni
+  www/                           strumento di sviluppo: viewer (index.html,
+                                 Viewer.js)
+  README.txt                     queste istruzioni in inglese
+  LEGGIMI.txt                    queste istruzioni
+  LICENSE                        licenza (MPL 2.0)
+
+Solo nel pacchetto portatile:
+  etc/portable                   attiva la modalità portatile (vedi "Come il
+                                 server trova i suoi file")
+  languages/                     traduzioni (*.mo)
+
+Solo nel pacchetto di sistema:
+  etc/NoMoreWorlds.cfg.system    configurazione per /etc/NoMoreWorlds/
+  share/NoMoreWorlds/languages/  traduzioni (*.mo)
+
+
+Requisiti per test in locale (singolo host o lan)
+-------------------------------------------------
+  - Linux x86_64 con glibc 2.34 o successiva
+    Per controllare: ldd --version
+  - zlib (libz.so.1), presente in quasi tutte le installazioni.
+
+
+Requisiti per test su server https://
+-------------------------------------
+  - Apache con https già configurato, moduli proxy e proxy_wstunnel.
+  - screen, per lasciare il server in esecuzione dopo la disconnessione.
+
+
+Installazione portatile (senza root)
+------------------------------------
+Estrarre il pacchetto dove si preferisce, es. nella propria home:
+
+  tar xzf NoMoreWorlds-VER-x86_64-linux-portable.tar.gz -C ~
+  ~/NoMoreWorlds-VER-x86_64-linux-portable/bin/nomoreworlds-server
+
+Quando il server andrà in esecuzione, creerà le cartelle data/ e log/ nella
+cartella estratta. In data/ verranno scritte le snapshot dei giochi ed il
+contatore id_game. La cartella log/ è in realtà la root dei log del server.
+Ogni server scriverà il suo log in una sottocartella chiamata come la porta
+in uso.
+
+Se si accettano i funzionamenti di default, non serve un file di
+configurazione. Se invece si vuole personalizzare uno qualsiasi dei
+parametri di avvio del server (ad esempio cambiare porta, livello di log,
+ecc.) basta copiare etc/NoMoreWorlds.cfg.example in etc/NoMoreWorlds.cfg
+nella stessa cartella e modificarlo. Importante ricordare che, in una
+installazione portatile, i percorsi relativi al suo interno sono relativi
+alla cartella estratta (es. Fs.Data=mydata).
+Una cartella indicata nel .cfg deve già esistere: il server crea solo
+quelle [default].
+
+Una nuova versione del server la si deve estrarre in una nuova cartella:
+per conservare le partite salvate, copiare data/ dalla vecchia cartella
+nella nuova.
+
+
+Installazione di sistema in /opt
+--------------------------------
+Nei comandi, sostituire VERSIONE con il nome della cartella del pacchetto
+(es. NoMoreWorlds-0.1.0-x86_64-linux).
+
+  sudo tar xzf VERSIONE.tar.gz -C /opt
+  sudo ln -sfn /opt/VERSIONE /opt/NoMoreWorlds
+
+  sudo mkdir -p /etc/NoMoreWorlds /var/lib/NoMoreWorlds /var/log/NoMoreWorlds
+  sudo cp /opt/NoMoreWorlds/etc/NoMoreWorlds.cfg.system \
+          /etc/NoMoreWorlds/NoMoreWorlds.cfg
+  sudo chown "$USER" /var/lib/NoMoreWorlds /var/log/NoMoreWorlds
+
+Il server gira con l'utente che lo avvia (non serve root): deve poter
+scrivere in /var/lib/NoMoreWorlds (snapshot e contatore id_game) e in
+/var/log/NoMoreWorlds (log, in 9001/).
+In questa modalità le cartelle nel .cfg devono essere percorsi assoluti
+(o [default]).
+
+In lan il viewer si collega direttamente al server (ws://<host>:9001/):
+la porta 9001 deve essere raggiungibile dalle altre macchine (firewall).
+
+
+Altre posizioni per il pacchetto di sistema
+-------------------------------------------
+Il server trova le sue risorse in ../share/NoMoreWorlds accanto alla sua
+cartella bin/, quindi bin/ e share/ possono stare anche sotto /usr/local
+(con sudo) o sotto ~/.local (senza root):
+
+  tar xzf NoMoreWorlds-VER-x86_64-linux.tar.gz -C /tmp
+  install -D -m 755 \
+      /tmp/NoMoreWorlds-VER-x86_64-linux/bin/nomoreworlds-server \
+      ~/.local/bin/nomoreworlds-server
+  mkdir -p ~/.local/share
+  cp -r /tmp/NoMoreWorlds-VER-x86_64-linux/share/NoMoreWorlds ~/.local/share/
+
+Senza .cfg, i dati vanno in ~/.local/share/NoMoreWorlds/data/ e i log in
+~/.local/state/NoMoreWorlds/log/. Una configurazione per utente va in
+~/.config/NoMoreWorlds/NoMoreWorlds.cfg.
+
+
+Come il server trova i suoi file
+--------------------------------
+All'avvio il server stampa la modalità e le cartelle usate:
+
+  Mode: portable (<cartella>)    oppure    Mode: installed
+  Config: ...  Resources: ...  Data: ...  Log: ...
+
+  - Modalità portatile: esiste il file etc/portable accanto a bin/. Tutto
+    sta in quella cartella; l'unica configurazione letta è
+    etc/NoMoreWorlds.cfg lì dentro (se presente).
+  - Modalità installata (senza etc/portable): la prima configurazione
+    trovata tra
+      ~/.config/NoMoreWorlds/NoMoreWorlds.cfg   (per utente)
+      /etc/NoMoreWorlds/NoMoreWorlds.cfg        (di sistema)
+    altrimenti i valori predefiniti.
+
+Se la cartella dei dati o dei log non è scrivibile, il server si ferma con
+un messaggio che indica la cartella e l'utente. Cancellando etc/portable una
+cartella portatile diventa un'installazione normale.
+
+
+Apache
+------
+Abilitare i moduli:
+
+  sudo a2enmod proxy proxy_wstunnel
+
+Nel VirtualHost *:443 del sito, aggiungere:
+
+  # viewer
+  Alias /nomoreworlds/ /opt/NoMoreWorlds/www/
+  <Directory /opt/NoMoreWorlds/www>
+      Require all granted
+  </Directory>
+
+  # WebSocket del server sulla porta 9001
+  ProxyPass /s/9001/ ws://127.0.0.1:9001/
+
+(Con il pacchetto portatile, usare la cartella www/ del pacchetto estratto
+al posto di /opt/NoMoreWorlds/www; Apache deve poterla leggere.)
+
+Poi controllare e ricaricare:
+
+  sudo apachectl configtest
+  sudo systemctl reload apache2
+
+Il browser parla solo con Apache in https (wss://); Apache inoltra in chiaro
+al server sulla stessa macchina. Con Apache la porta 9001 non va aperta nel
+firewall.
+Attenzione: il server ascolta su tutte le interfacce, quindi se il firewall
+lascia passare la 9001 è raggiungibile anche direttamente, senza https.
+
+
+Avvio e arresto
+---------------
+Il server ha una console di comandi e si ferma quando il suo stdin si chiude:
+per questo va lanciato dentro screen, non in background.
+
+  screen -S nmz
+  /opt/NoMoreWorlds/bin/nomoreworlds-server
+
+(portatile: <cartella>/bin/nomoreworlds-server)
+
+  Ctrl-A poi D      stacca la sessione: il server continua a girare
+  screen -r nmz     riaggancia la sessione
+  help              elenco dei comandi della console
+  quit              ferma il server (poi "exit" chiude screen)
+
+Nota: "quit" non salva le partite. Per riprenderle in seguito, dare prima
+"save all" (o "pause all"), poi avviare con --resume all.
+
+
+Prova con il viewer
+-------------------
+  1. Aprire il viewer:
+     - in localhost: aprire direttamente nel browser il file www/index.html
+       del pacchetto (es. file:///opt/NoMoreWorlds/www/index.html)
+     - in lan: aprire index.html da una copia della cartella www/ sulla
+       macchina del browser
+     - con Apache in https: https://<host>/nomoreworlds/
+  2. Il campo "server" è già compilato; va cambiato solo se il server è su
+     un'altra macchina o porta (in lan: ws://<host>:9001/).
+  3. id_game: la partita a cui collegarsi, poi "Connect / Join". Il comando
+     "list" nella console del server mostra l'id_game delle partite attive.
+
+Se non si connette: log del server, nella cartella indicata dalla riga
+"Log:" all'avvio, e, con Apache, il suo error.log.
+
+
+Rimozione
+---------
+Portatile: cancellare la cartella estratta.
+
+Installazione di sistema in /opt:
+
+  sudo rm -r /opt/VERSIONE /opt/NoMoreWorlds
+  sudo rm -r /etc/NoMoreWorlds /var/lib/NoMoreWorlds /var/log/NoMoreWorlds
+
+e togliere le righe aggiunte nella sezione Apache.
+
+~/.local: cancellare ~/.local/bin/nomoreworlds-server,
+~/.local/share/NoMoreWorlds, ~/.local/state/NoMoreWorlds e
+~/.config/NoMoreWorlds.

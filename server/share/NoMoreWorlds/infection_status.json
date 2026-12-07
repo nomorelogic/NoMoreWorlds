@@ -1,0 +1,6 @@
+[
+ {"id_infectstatus":0,"description":"healthy"}, 
+ {"id_infectstatus":1,"description":"incubation"}, 
+ {"id_infectstatus":2,"description":"transition"}, 
+ {"id_infectstatus":3,"description":"infected"}
+]

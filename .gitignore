@@ -1,0 +1,26 @@
+# build output
+server/target/
+lib/
+*.o
+*.ppu
+*.compiled
+*.mab
+
+# Lazarus: IDE session and automatic backups
+*.lps
+backup/
+*.bak
+
+# manual backups (whole folder, whatever the file names)
+server/bak/
+
+# server runtime data
+server/data/
+server/log/
+
+# local development configuration (may hold passwords); etc/portable is tracked
+server/etc/NoMoreWorlds.cfg
+
+# leftovers
+trash/
+postgres/

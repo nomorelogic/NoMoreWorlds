@@ -1,0 +1,82 @@
+######################################
+# NoMoreWorlds - sample configuration file
+######################################
+# Where the server looks for it (the first one found; see README.txt):
+#   portable mode (etc/portable exists next to bin/):
+#     <folder>/etc/NoMoreWorlds.cfg            (the only one read)
+#   installed mode:
+#     Linux:   $XDG_CONFIG_HOME/NoMoreWorlds/NoMoreWorlds.cfg
+#              (or ~/.config/NoMoreWorlds/NoMoreWorlds.cfg)
+#              /etc/NoMoreWorlds/NoMoreWorlds.cfg
+#     Windows: GetAppConfigDir(False) + NoMoreWorlds.cfg
+#              C:\ProgramData\NoMoreWorlds\NoMoreWorlds.cfg (GetAppConfigDir(True))
+# Without a .cfg file every key takes its default; a missing key takes the
+# default shown.
+#
+# Folder values (Fs.Resources, Fs.Data, Log.Dir):
+#   [default], or a missing key: see each key below
+#   portable mode : absolute path, or relative to <folder>
+#   installed mode: absolute path only
+#   A folder given here must already exist: only the [default] ones are created.
+
+######################################
+# [Server]
+######################################
+# server port (a --port startup parameter is planned)
+Server.Port=9001
+Server.Desc=Test server
+# Server.Data = data storage type: Fs|Db (Db frozen)
+Server.Data=Fs
+# Server.Lang = server language: missing, empty or en = English; it = Italian
+#   translations: portable <folder>/languages/, installed <resources>/languages/
+# Server.Lang=it
+
+# port range of the host's servers (the first one is the manager's)
+# default: 9001 and 9100
+Server.PortFirst=9001
+Server.PortLast=9100
+# maximum number of games per server (>= 1, default 3)
+Server.MaxGames=3
+
+######################################
+# [File System]
+######################################
+# Values: see "Folder values" above
+# resources = definitions and initial worlds (read-only, shared by all servers)
+#   [default] portable:  <folder>/share/NoMoreWorlds
+#   [default] installed: the first one that exists among [ExePath]/resources
+#                        and [ExePath]/../share/NoMoreWorlds
+Fs.Resources=[default]
+# data = snapshots (in data/<port>/) and id_game counter (in data/)
+#   [default] portable:  <folder>/data/
+#   [default] Linux:     $XDG_DATA_HOME/NoMoreWorlds/data/ (or ~/.local/share/NoMoreWorlds/data/)
+#   [default] Windows:   GetAppConfigDir(False) + data\
+Fs.Data=[default]
+
+######################################
+# [Log]
+######################################
+# log folder: the server appends <port>/ to it
+#   [default] portable:  <folder>/log/
+#   [default] Linux:     $XDG_STATE_HOME/NoMoreWorlds/log/ (or ~/.local/state/NoMoreWorlds/log/)
+#   [default] Windows:   GetAppConfigDir(False) + log\
+Log.Dir=[default]
+# level: critical|error|warning|info|debug (default info)
+Log.Level=info
+# number of files kept, current one included; 0 = no rotation (default 5)
+Log.RotateFileCount=5
+# size in KB beyond which the file rotates (default 10240 = 10 MB)
+Log.RotateFileSizeKB=10240
+# logging of WebSocket frame contents: 0|1, only with Log.Level=debug
+# and only in builds compiled with NMZ_LOG_WS_CONTENT (debug)
+Log.WsText=0
+Log.WsBinary=0
+
+######################################
+# [Database] - frozen code (NMZ_DBPG_FREEZED)
+######################################
+# Db.Host=127.0.0.1
+# Db.Port=5432
+# Db.Name=
+# Db.User=
+# Db.Pass=

@@ -1,0 +1,6 @@
+[
+ {"id_species":0,"description":"Human","immunity":0}, 
+ {"id_species":1,"description":"Canis","immunity":0}, 
+ {"id_species":2,"description":"Aves","immunity":10}, 
+ {"id_species":3,"description":"Pisces","immunity":40}
+]

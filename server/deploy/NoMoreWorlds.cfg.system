@@ -1,0 +1,38 @@
+######################################
+# NoMoreWorlds - configuration for the test deployment
+######################################
+# Copy it to /etc/NoMoreWorlds/NoMoreWorlds.cfg (see README.txt or LEGGIMI.txt).
+# All the keys are described in NoMoreWorlds.cfg.example.
+
+######################################
+# [Server]
+######################################
+Server.Port=9001
+Server.Desc=Test server
+Server.Data=Fs
+# Server.Lang=it
+
+Server.PortFirst=9001
+Server.PortLast=9100
+Server.MaxGames=3
+
+######################################
+# [File System]
+######################################
+# [default] = <install dir>/share/NoMoreWorlds (bin/../share/NoMoreWorlds)
+Fs.Resources=[default]
+# folder to create before the first start, writable by the server user
+Fs.Data=/var/lib/NoMoreWorlds
+
+######################################
+# [Log]
+######################################
+# folder to create before the first start, writable by the server user;
+# the server appends <port>/ to it
+Log.Dir=/var/log/NoMoreWorlds
+Log.Level=info
+Log.RotateFileCount=5
+Log.RotateFileSizeKB=10240
+# the release build does not compile the frame content logging
+Log.WsText=0
+Log.WsBinary=0

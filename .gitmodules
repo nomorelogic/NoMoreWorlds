@@ -1,0 +1,3 @@
+[submodule "mormot2/vendor/mORMot2"]
+	path = mormot2/vendor/mORMot2
+	url = https://github.com/synopse/mORMot2.git

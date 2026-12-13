@@ -24,3 +24,10 @@ server/etc/NoMoreWorlds.cfg
 # leftovers
 trash/
 postgres/
+
+# mORMot2 is included in the repository (mormot2/vendor/mORMot2): the rules
+# above would hide its src/lib/ folder and its static .o libraries
+!mormot2/vendor/mORMot2/src/lib/
+!mormot2/vendor/mORMot2/static/**/*.o
+# mORMot2 git data, cache of the maintainer tool mormot2/update_mormot.sh
+mormot2/upstream.git/

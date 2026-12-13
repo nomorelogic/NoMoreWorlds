@@ -1,0 +1,11 @@
+# mORMot2 commit included in mormot2/vendor/mORMot2, used to build
+# NoMoreWorlds on every platform.
+# Read by update_mormot.sh (maintainer tool): the first line that is not a
+# comment is the full hash of a commit of https://github.com/synopse/mORMot2
+# Change it only on purpose, run update_mormot.sh, build and test, then
+# commit this file together with mormot2/vendor/ in a commit of their own.
+# Local patches to mormot2/vendor/: none.
+#
+# 2026-12-11 23:22 "ex: add waptserver.lpi for Lazarus IDE"
+# includes the fix of the TCP keepalive constants on FreeBSD (6949ac175)
+6db38bf9036c960ea2eb63a8e7c956e881d1a207

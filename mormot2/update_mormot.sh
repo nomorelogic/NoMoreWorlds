@@ -18,19 +18,25 @@
 #   1. write the new commit in mormot2/version.txt
 #   2. run this script (Linux or FreeBSD; needs git, tar and curl, wget or fetch)
 #   3. build and test on every platform
-#   4. commit mormot2/version.txt and mormot2/vendor/ in a commit of their
-#      own, that contains nothing else (the diff is very large)
+#   4. commit mormot2/version.txt, mormot2/vendor/ (and mormot2/patches/ if
+#      changed) in a commit of their own, that contains nothing else (the
+#      diff is very large)
 #
 # What is copied into mormot2/vendor/mORMot2:
 #   - src/, LICENCE.md, README.md of the commit (no examples, tests, docs)
-#   - static/<cpu>-<os>/ for the platforms in STATIC_PLATFORMS only, plus
-#     static/README.md and static/dev.sha256. The static libraries are not in
+#   - static/<cpu>-<os>/ for the platforms in STATIC_PLATFORMS only (and
+#     static/delphi/, also needed by FPC on Win64), plus static/README.md
+#     and static/dev.sha256. The static libraries are not in
 #     the mORMot2 git repository: mORMot2 publishes only the latest package,
 #     and each commit lists in static/dev.sha256 the SHA-256 of the package
 #     it expects. The package is downloaded only if the expected checksum
 #     changed, and used only if it matches.
+#   - then the local patches in mormot2/patches/*.patch are applied, in name
+#     order (each one explains why it exists and when it can be deleted);
+#     if one does not apply, the script stops and changes nothing
 # The previous content of mormot2/vendor/mORMot2 is deleted: never edit the
-# files there by hand, unless as a documented patch (see version.txt).
+# files there by hand, add a patch to mormot2/patches/ instead (and list it
+# in version.txt).
 #
 # mORMot2 git data is kept in mormot2/upstream.git (bare clone, ignored by
 # git), created on the first run and reused afterwards.
@@ -41,9 +47,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VERSION_FILE="$SCRIPT_DIR/version.txt"
 VENDOR_DIR="$SCRIPT_DIR/vendor/mORMot2"
 CACHE_DIR="$SCRIPT_DIR/upstream.git"
+PATCHES_DIR="$SCRIPT_DIR/patches"
 MORMOT_URL="https://github.com/synopse/mORMot2.git"
 STATIC_URL="https://synopse.info/files/mormot2static.tgz"
-STATIC_PLATFORMS=(x86_64-linux x86_64-freebsd x86_64-win64)
+# delphi: despite the name, FPC on Win64 links some objects from there too
+# (e.g. sha512-x64sse4.obj and crc32c64.obj in mormot.crypt.core.asmx64.inc)
+STATIC_PLATFORMS=(x86_64-linux x86_64-freebsd x86_64-win64 delphi)
 
 die() {
   echo "ERROR: $*" >&2
@@ -135,18 +144,36 @@ else
   echo "==> static libraries verified ($EXPECTED)"
 fi
 
+# --- New copy, prepared in the temporary folder ---
+NEW_DIR="$tmp/mORMot2"
+mkdir -p "$NEW_DIR/static"
+# -m: files get the current time, so FPC recompiles the mORMot units
+ugit archive "$COMMIT" src LICENCE.md README.md | tar xmf - -C "$NEW_DIR"
+ugit show "$COMMIT:static/README.md" > "$NEW_DIR/static/README.md"
+cp "$tmp/dev.sha256" "$NEW_DIR/static/dev.sha256"
+for p in "${STATIC_PLATFORMS[@]}"; do
+  cp -R "$tmp/static/$p" "$NEW_DIR/static/"
+done
+
+# --- Local patches: mormot2/patches/*.patch, in name order ---
+# A patch that no longer applies (e.g. upstream changed or fixed that code)
+# stops the script before the copy in the repository is touched.
+shopt -s nullglob
+PATCHES=("$PATCHES_DIR"/*.patch)
+shopt -u nullglob
+for p in "${PATCHES[@]}"; do
+  echo "==> applying local patch $(basename "$p")"
+  (cd "$NEW_DIR" && git apply "$p") ||
+    die "local patch $p does not apply to $COMMIT: nothing changed. If upstream fixed the problem, delete the patch and its line in $VERSION_FILE"
+done
+
 # --- Replace the copy in the repository ---
 rm -rf "$VENDOR_DIR"
-mkdir -p "$VENDOR_DIR/static"
-# -m: files get the current time, so FPC recompiles the mORMot units
-ugit archive "$COMMIT" src LICENCE.md README.md | tar xmf - -C "$VENDOR_DIR"
-ugit show "$COMMIT:static/README.md" > "$VENDOR_DIR/static/README.md"
-cp "$tmp/dev.sha256" "$VENDOR_DIR/static/dev.sha256"
-for p in "${STATIC_PLATFORMS[@]}"; do
-  cp -R "$tmp/static/$p" "$VENDOR_DIR/static/"
-done
+mkdir -p "$(dirname "$VENDOR_DIR")"
+cp -R "$NEW_DIR" "$VENDOR_DIR"
 
 echo "==> OK: $VENDOR_DIR now holds mORMot2 $COMMIT"
 echo "    static libraries: ${STATIC_PLATFORMS[*]}"
-echo "    next: build and test, then commit mormot2/version.txt and"
-echo "    mormot2/vendor/ in a commit of their own"
+echo "    local patches: ${#PATCHES[@]}"
+echo "    next: build and test, then commit mormot2/version.txt,"
+echo "    mormot2/vendor/ and mormot2/patches/ in a commit of their own"

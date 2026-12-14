@@ -1,3 +1,5 @@
 # mORMot2 is included as is: no line ending conversion (its files use CRLF),
 # and it is not counted in the GitHub language statistics
 mormot2/vendor/** -text linguist-vendored
+# local patches to mORMot2: kept as they are, they patch CRLF files
+mormot2/patches/*.patch -text

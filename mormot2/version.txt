@@ -4,7 +4,10 @@
 # comment is the full hash of a commit of https://github.com/synopse/mORMot2
 # Change it only on purpose, run update_mormot.sh, build and test, then
 # commit this file together with mormot2/vendor/ in a commit of their own.
-# Local patches to mormot2/vendor/: none.
+# Local patches to mormot2/vendor/, in mormot2/patches/ (applied by
+# update_mormot.sh; each file explains why and when it can be deleted):
+#   0001-freebsd-vmt-page-rw.patch  FreeBSD: crash writing global variables
+#                                   after a VMT patch (2026-12-14)
 #
 # 2026-12-11 23:22 "ex: add waptserver.lpi for Lazarus IDE"
 # includes the fix of the TCP keepalive constants on FreeBSD (6949ac175)

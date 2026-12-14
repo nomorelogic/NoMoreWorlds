@@ -1,0 +1,35 @@
+NoMoreWorlds local patch to mORMot2 - applied by mormot2/update_mormot.sh
+
+FreeBSD: the server crashed at startup (release build) or on quit (default
+and debug builds) with an access violation (SIGSEGV, "invalid permissions
+for mapped object") when writing a global variable.
+
+Cause: PatchPointer() changes a pointer inside a class VMT through
+PatchHardened(), which on BSD/Darwin/Android sets the page back to read-only
+(PROT_READ) afterwards. FPC stores the VMTs in the .data section, together
+with ordinary global variables: every variable sharing that 4 KB page became
+read-only too. On Linux mORMot2 uses another path (USEPATCHRWX) that leaves
+the page RW, so Linux is not affected.
+
+Fix: after patching a VMT the page goes back to RW (PROT_READWRITE), not R.
+Code pages (RedirectCode, Size > 0) still go back to RX.
+
+Found 2026-12-14 on FreeBSD 14.5 with FPC 3.2.3, mORMot2 6db38bf90.
+Upstream: not fixed in 6db38bf90 nor on master of 2026-12-12.
+When upstream fixes it, update_mormot.sh stops because this patch no longer
+applies: then delete this file and its line in mormot2/version.txt.
+
+diff --git a/src/core/mormot.core.os.posix.inc b/src/core/mormot.core.os.posix.inc
+--- a/src/core/mormot.core.os.posix.inc
++++ b/src/core/mormot.core.os.posix.inc
+@@ -5134,7 +5134,9 @@ begin
+   restore := PROT_READ or PROT_EXEC; // from RedirectCode()
+   if Size < 0 then
+   begin
+-    restore := PROT_READ; // from PatchPointer(VMT)
++    // NoMoreWorlds local patch (see mormot2/version.txt): FPC stores the VMTs
++    // in .data, together with variables on the same page: back to RW, not R
++    restore := PROT_READWRITE; // from PatchPointer(VMT)
+     Size := -Size;
+   end;
+   if Backup <> nil then

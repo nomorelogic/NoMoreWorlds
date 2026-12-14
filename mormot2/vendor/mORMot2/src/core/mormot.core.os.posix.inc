@@ -5134,7 +5134,9 @@ begin
   restore := PROT_READ or PROT_EXEC; // from RedirectCode()
   if Size < 0 then
   begin
-    restore := PROT_READ; // from PatchPointer(VMT)
+    // NoMoreWorlds local patch (see mormot2/version.txt): FPC stores the VMTs
+    // in .data, together with variables on the same page: back to RW, not R
+    restore := PROT_READWRITE; // from PatchPointer(VMT)
     Size := -Size;
   end;
   if Backup <> nil then

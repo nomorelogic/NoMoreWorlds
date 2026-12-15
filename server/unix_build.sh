@@ -6,14 +6,14 @@
 # Copyright (c) 2026 Basso Marcello (aka nomorelogic)
 # https://github.com/nomorelogic/NoMoreWorlds
 #
-# build.sh - compiles the game server (Free Pascal + mORMot2)
+# unix_build.sh - compiles the game server (Free Pascal + mORMot2)
 #
 # Usage:
-#   ./build.sh            # asks "Build in debug mode (Y/n)?": Y (or Enter) = debug,
-#                         # n = default build (same as "pasbuild compile");
-#                         # without a terminal (e.g. pipeline) it does not ask and builds the default
-#   ./build.sh debug      # build with debug symbols/checks and -dNMZ_DEBUG
-#   ./build.sh release    # optimized build for release
+#   ./unix_build.sh           # asks "Build in debug mode (Y/n)?": Y (or Enter) = debug,
+#                             # n = default build (same as "pasbuild compile");
+#                             # without a terminal (e.g. pipeline) it does not ask and builds the default
+#   ./unix_build.sh debug     # build with debug symbols/checks and -dNMZ_DEBUG
+#   ./unix_build.sh release   # optimized build for release
 #
 # The folder layout and names deliberately follow the PasBuild
 # conventions (Maven style), so if the project moves to PasBuild later,
@@ -71,7 +71,7 @@ MORMOT_PATHS=(
 for p in "${MORMOT_PATHS[@]}"; do
   if [ ! -d "$p" ]; then
     echo "ERROR: mORMot2 folder not found: $p" >&2
-    echo "       check the checkout/submodule in mormot2/vendor/mORMot2" >&2
+    echo "       mORMot2 is part of the repository: restore mormot2/vendor/mORMot2" >&2
     exit 1
   fi
 done
@@ -111,7 +111,7 @@ FU_FLAGS+=("-Fl$MORMOT_SRC/../static/$("$FPC" -iTP)-$("$FPC" -iTO)")
 
 # --- Compiler options: defaults always applied (as PasBuild would) ---
 # Each profile passes the same options as the build mode of the same name in
-# src/main/pascal/ServerMain.lpi (Default, Debug, Release), so build.sh and
+# src/main/pascal/ServerMain.lpi (Default, Debug, Release), so unix_build.sh and
 # Lazarus produce the same executable: if one changes, the other must
 # change too. -Scghi and -Cg are the Lazarus defaults.
 COMPILER_OPTS=(-Mobjfpc -Scghi -Cg -O1)

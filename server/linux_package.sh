@@ -6,10 +6,10 @@
 # Copyright (c) 2026 Basso Marcello (aka nomorelogic)
 # https://github.com/nomorelogic/NoMoreWorlds
 #
-# package.sh - builds the two release packages
+# linux_package.sh - builds the two release packages
 #
 # Usage:
-#   ./package.sh
+#   ./linux_package.sh
 #
 # Compiles the server (release) and the viewer once, then prepares in
 # target/package/ and compresses into target/:
@@ -43,7 +43,7 @@ PLATFORM="$("$FPC" -iTP)-$("$FPC" -iTO)"
 BASE_NAME="NoMoreWorlds-$VERSION-$PLATFORM"
 
 # --- Compilation (once, for both packages) ---
-"$SCRIPT_DIR/build.sh" release
+"$SCRIPT_DIR/unix_build.sh" release
 echo "==> Compiling the viewer"
 (cd "$VIEWER_DIR" && bash compile.sh > /dev/null)
 

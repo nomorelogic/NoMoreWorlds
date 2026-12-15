@@ -1,5 +1,8 @@
 # build output
 server/target/
+devtool/src/wsmonitor/target/
+# WsMonitor measurement output (CSV per game)
+devtool/src/wsmonitor/wsmonitor-out/
 lib/
 *.o
 *.ppu

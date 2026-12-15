@@ -165,7 +165,7 @@ end;
 function UserName: string;
 begin
 {$ifdef MSWINDOWS}
-  Result := GetEnvironmentVariable('USERNAME');
+  Result := SysUtils.GetEnvironmentVariable('USERNAME');
 {$else}
   Result := GetEnvironmentVariable('USER');
 {$endif}
@@ -470,7 +470,7 @@ initialization
   // Server configuration
   NmzConfig.InstallRoot := '';
   NmzConfig.Name := APP_NAME;
-  NmzConfig.Release := '0.1.0';
+  NmzConfig.Release := '0.1.1';
   NmzConfig.Descr := 'unknown';
   NmzConfig.Port := '9001';
   NmzConfig.DataStoreType := 'Fs';
@@ -504,7 +504,11 @@ initialization
   // mode: portable if <install dir>/etc/portable exists
   //                   (development tree and portable install)
   //       installed otherwise
-  NmzConfig.IsPortable := FileExists(NmzConfig.InstallRoot + 'etc' + PathDelim + PORTABLE_MARKER);
+
+  // this is ok on posix os but fails on windows (concatenation with different codepages)
+  // NmzConfig.IsPortable := FileExists(NmzConfig.InstallRoot + 'etc' + PathDelim + PORTABLE_MARKER);
+  s:=NmzConfig.InstallRoot + 'etc' + PathDelim + PORTABLE_MARKER;
+  NmzConfig.IsPortable := FileExists( s );
 
   // configuration file, first found:
   //   portable : <install dir>/etc/NoMoreWorlds.cfg only

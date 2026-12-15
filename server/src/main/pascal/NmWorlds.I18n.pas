@@ -18,7 +18,7 @@ unit NmWorlds.I18n;
   - Translations: <resources>/languages/ServerMain.<language>.mo, compiled
     with msgfmt from the matching .po. The name follows the Lazarus project
     (ServerMain.lpi): with i18n enabled, the IDE generates ServerMain.pot in
-    that folder and updates the ServerMain.*.po files by itself (build.sh
+    that folder and updates the ServerMain.*.po files by itself (unix_build.sh
     does the same with rstconv/msgmerge/msgfmt).
   - The translation must be loaded before the strings are first used:
     NmWorlds.ServerUtils calls it right after reading the .cfg.

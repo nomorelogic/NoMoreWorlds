@@ -1192,13 +1192,17 @@ end;
 function FileIds(const ADir, APrefix: string): TCardinalDynArray;
 var
   sr: TSearchRec;
-  name: string;
+  name, s: string;
   id: Int64;
   n: integer;
 begin
   Result := nil;
   n := 0;
-  if FindFirst(ADir + APrefix + '*.json', faAnyFile and not faDirectory, sr) = 0 then
+
+  // this is ok on posix os but fails on windows (concatenation with different codepages)
+  // if FindFirst(ADir + APrefix + '*.json', faAnyFile and not faDirectory, sr) = 0 then
+  s:=ADir + APrefix + '*.json';
+  if FindFirst(s, faAnyFile and not faDirectory, sr) = 0 then
   try
     repeat
       name := sr.Name;
@@ -2054,7 +2058,7 @@ var
   nowTicks: QWord;
   deltaSeconds: Single;
 begin
-  nowTicks := GetTickCount64;
+  nowTicks := GetTickCount64();
   if fLastTickTicks = 0 then
     deltaSeconds := 0  // first round: no movement, avoids a jump due to
                         // the server startup time before the first tick

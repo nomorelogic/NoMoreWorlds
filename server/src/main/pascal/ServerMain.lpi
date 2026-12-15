@@ -113,7 +113,6 @@
       <Unit>
         <Filename Value="NmWorlds.ServerUtils.pas"/>
         <IsPartOfProject Value="True"/>
-        <UnitName Value="NmWorlds.ServerUtils"/>
       </Unit>
     </Units>
   </ProjectOptions>

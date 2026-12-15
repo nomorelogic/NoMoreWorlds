@@ -7,7 +7,7 @@
 
 {$DEFINE NMZ_DBPG_FREEZED}
 
-// Debug build: NMZ_DEBUG is passed to the compiler by build.sh
+// Debug build: NMZ_DEBUG is passed to the compiler by unix_build.sh
 // (answer Y to the question, or the "debug" profile) or by the Lazarus
 // Debug build mode (-dNMZ_DEBUG in the custom options).
 {$IFDEF NMZ_DEBUG}

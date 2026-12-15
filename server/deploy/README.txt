@@ -1,5 +1,7 @@
-NoMoreWorlds rel. 0.1.0 - test deploy
+NoMoreWorlds rel. 0.1.1 - test deploy
 ======================================
+
+These instructions are for GNU/Linux and FreeBSD (x86_64).
 
 
 Warning
@@ -25,7 +27,13 @@ Each release has two packages with the same server:
       configuration in /etc or ~/.config and data and logs in the standard
       locations.
 
-(VER is the version, e.g. 0.1.0.)
+On FreeBSD there is only the portable package:
+
+  NoMoreWorlds-VER-x86_64-freebsd-portable.tar.gz
+      same contents and use as the Linux portable package: in the commands
+      below write freebsd instead of linux.
+
+(VER is the version, e.g. 0.1.1.)
 
 
 Package contents
@@ -56,6 +64,8 @@ Requirements for a local test (single host or LAN)
   - Linux x86_64 with glibc 2.34 or later
     To check: ldd --version
   - zlib (libz.so.1), present in almost every installation.
+  - or: FreeBSD 14 x86_64 (tested with 14.5); zlib is part of the base
+    system.
 
 
 Requirements for a test on an https:// server
@@ -92,7 +102,7 @@ the saved games, copy data/ from the old folder into the new one.
 System install in /opt
 ----------------------
 In the commands, replace VERSION with the name of the package folder
-(e.g. NoMoreWorlds-0.1.0-x86_64-linux).
+(e.g. NoMoreWorlds-0.1.1-x86_64-linux).
 
   sudo tar xzf VERSION.tar.gz -C /opt
   sudo ln -sfn /opt/VERSION /opt/NoMoreWorlds

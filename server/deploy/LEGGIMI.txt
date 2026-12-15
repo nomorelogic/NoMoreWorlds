@@ -1,5 +1,7 @@
-NoMoreWorlds rel. 0.1.0 - deploy di test
+NoMoreWorlds rel. 0.1.1 - deploy di test
 =========================================
+
+Queste istruzioni sono per GNU/Linux e FreeBSD (x86_64).
 
 
 Attenzione
@@ -26,7 +28,13 @@ Ogni release ha due pacchetti con lo stesso server:
       configurazione in /etc o ~/.config e dati e log nelle posizioni
       standard.
 
-(VER è la versione, es. 0.1.0.)
+Su FreeBSD c'è solo il pacchetto portatile:
+
+  NoMoreWorlds-VER-x86_64-freebsd-portable.tar.gz
+      stesso contenuto e uso del pacchetto portatile Linux: nei comandi
+      qui sotto scrivere freebsd al posto di linux.
+
+(VER è la versione, es. 0.1.1.)
 
 
 Contenuto dei pacchetti
@@ -58,6 +66,8 @@ Requisiti per test in locale (singolo host o lan)
   - Linux x86_64 con glibc 2.34 o successiva
     Per controllare: ldd --version
   - zlib (libz.so.1), presente in quasi tutte le installazioni.
+  - oppure: FreeBSD 14 x86_64 (provato con la 14.5); zlib fa parte del
+    sistema base.
 
 
 Requisiti per test su server https://
@@ -97,7 +107,7 @@ nella nuova.
 Installazione di sistema in /opt
 --------------------------------
 Nei comandi, sostituire VERSIONE con il nome della cartella del pacchetto
-(es. NoMoreWorlds-0.1.0-x86_64-linux).
+(es. NoMoreWorlds-0.1.1-x86_64-linux).
 
   sudo tar xzf VERSIONE.tar.gz -C /opt
   sudo ln -sfn /opt/VERSIONE /opt/NoMoreWorlds

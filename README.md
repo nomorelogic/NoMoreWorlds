@@ -12,66 +12,95 @@ multiplayer strategy games: a world that keeps living on the server, while
 clients - of any kind, graphical or not - connect to watch it or to take
 control of its creatures.
 
+## Why This Project
+
+One day a few years ago, A.B. and I got into a brainstorming discussion
+about building a server of this kind. The project analysis (where the
+ultimate goal changed many times) and the development (with various
+snippets of code scattered here and there across different computers) have
+progressed very slowly over the years—the reason for this slowness, needless
+to say, is the limited time available. I won’t deny that the sheer amount of
+work scared me more than once.
+Thanks to AI, I was able to speed up development significantly and managed
+to create a bare-bones but functional version of what I had in mind.
+
+There’s one thing, however, that I’m proud of: the server that’s taking shape
+is exactly the vision I had in mind, and I’m actually enjoying building it.
+
+Without AI, NoMoreWorlds probably would never have gotten this far, and as
+far as I’m concerned, the fact that it exists today (even if it’s far from
+being a complete and final version) is a personal satisfaction that I hope
+will be appreciated by those who were looking for a server like this.
+
 ## Status
 
-**This is an experimental project.** Both the game itself and the server are
-work in progress: the game design is still being explored, and the server
-code, protocol and file formats may change without notice between versions.
+**This is an experimental project.** Both the game itself and the server are work in progress: the game design is still being
+explored, and the server code, protocol and file formats may
+change without notice between versions.
 
-Current release is 0.1.0: authentication, database persistence and other key
-features are still missing (planned). PostgreSQL support exists in the code
-but is frozen and not built by default.
+The project is developed and debugged on GNU/Linux; FreeBSD and Windows are also supported target platforms.
 
-Only Linux x86_64 has been tested so far.
+Current release is 0.1.1.
+
+**Glossary**
+
+| Term     | Meaning |
+|----------|-----------------------------------------------|
+| world    | Worlds are defined in JSON files, stored in the read-only resources folder. They are the models used to create games. |
+| game     | A game is an instance of a world: from one world you can run multiple independent games. |
+| snapshot | You can save a game in a snapshot, so you can stop the server and resume the game once it is started again. |
+
+
+**NoMoreWorlds features**
+
+| Feature  | Description                                   |
+|----------|-----------------------------------------------|
+| Server   | Headless, authoritative game server to handle multiple creatures in multiple worlds |
+| Read-only resources | The `share/NoMoreWorlds/` folder contains both system files and world templates |
+| Game snapshots      | Saved in the dedicated `data/` folder |
+| Interactive console | Once the server is running, an interactive console gives control over worlds and games |
+| Communication protocol| Using a single port, the NoMoreWorlds server handles three kinds of communication: 1) text, to send commands to games and creatures; 2) binary, used by the server to send high-frequency frame data to all clients; 3) (planned) a REST API to manage the server. |
+| Deployment packages | GNU/Linux: portable and system packages; FreeBSD and Windows: portable package |
+| Configuration | Optional configuration file `NoMoreWorlds.cfg` |
+| Log           | Thread-safe rotating log system              |
+| Localization  | Translation system using gettext             |
+| Viewer        | An HTML/JS viewer for development is provided |
+| Scripts       | Build, CI and packaging scripts              |
+
+
+**Missing but planned features**
+
+| Description |
+|-------------|
+| Authentication               |
+| Database persistence         |
+| REST API management layer    |
+| Creature conflict resolution |
+
 
 ## Quick start
 
-This describes the portable package: everything stays in the extracted
-folder and no root is needed. There is also a system package, described in
-[Packages](#packages).
+[Installing the portable version on x86_64 GNU/Linux](Docs/HowTo/how-to_inst_001.md)
 
-Requirements: Linux x86_64 with glibc 2.34 or later (check with
-`ldd --version`) and zlib. Download the portable package from the
-[Releases](https://github.com/nomorelogic/NoMoreWorlds/releases) page, then
-
-```bash
-tar xzf NoMoreWorlds-0.1.0-x86_64-linux-portable.tar.gz -C ~
-~/NoMoreWorlds-0.1.0-x86_64-linux-portable/bin/nomoreworlds-server
-```
-
-The server creates `data/` (game snapshots, id_game counter) and `log/` in
-the extracted folder. Type `help` in its console for the commands, `quit`
-to stop.
-
-To try it, type `list` in the server console to see the id_game of the
-running games, then open `www/index.html` of the extracted folder in a
-browser, set id_game and press "Connect / Join".
-
-> **Warning:** this is an experimental test version with no
-> authentication: anyone who knows the address can connect. Shut the
-> server down when the test is over.
-
-The configuration file and the setup behind Apache with https are described
-in [server/deploy/README.txt](server/deploy/README.txt)
-([Italian](server/deploy/LEGGIMI.txt)).
+Guides for installing the portable version on FreeBSD and Windows are coming soon.
 
 ## Getting the sources
 
 ```bash
-git clone --recurse-submodules https://github.com/nomorelogic/NoMoreWorlds.git nomoreworlds
+git clone https://github.com/nomorelogic/NoMoreWorlds.git nomoreworlds
 cd nomoreworlds
 ```
 
-mORMot2 needs its precompiled static libraries: download
-https://synopse.info/files/mormot2static.tgz and extract it into
-`mormot2/vendor/mORMot2/static/`:
+or download the source archive from GitHub: it is complete as well.
 
-```bash
-mkdir -p mormot2/vendor/mORMot2/static
-tar xzf mormot2static.tgz -C mormot2/vendor/mORMot2/static
-```
+mORMot2 is included in the repository, in `mormot2/vendor/mORMot2`: its
+sources and the static libraries for x86_64 Linux, FreeBSD and Windows, at
+the commit written in `mormot2/version.txt`. Nothing else has to be
+downloaded.
 
-## Building the server
+## Building the server (GNU/Linux)
+
+Build instructions for FreeBSD and Windows are coming soon.
 
 ### Requirements
 
@@ -79,16 +108,20 @@ tar xzf mormot2static.tgz -C mormot2/vendor/mORMot2/static
 - zlib development files (`zlib1g-dev` on Debian/Ubuntu)
 - Lazarus (optional): `server/src/main/pascal/ServerMain.lpi`
 
-`build.sh` uses the `fpc` found in PATH; to use another compiler, edit the
-`FPC=` lines at the top of `server/build.sh` and `server/package.sh`.
+`unix_build.sh` uses the `fpc` found in PATH; to use another compiler,
+edit the `FPC=` lines at the top of `server/unix_build.sh` and
+`server/linux_package.sh`.
 
 ### Build
 
 ```bash
-./server/build.sh debug      # or: release
+./server/unix_build.sh debug       # or: release
 ```
 
 The executable is `server/target/nomoreworlds-server`.
+
+All the build and package scripts, the build profiles and the folders
+involved are described in [server/README.md](server/README.md).
 
 ## Running
 
@@ -105,8 +138,8 @@ in the console for the commands, `quit` to stop.
 
 ## Packages
 
-`./server/package.sh` builds two archives in `server/target/`, the same ones
-published on the Releases page:
+`./server/linux_package.sh` builds two archives in `server/target/`, the
+same ones published on the Releases page:
 
 - `NoMoreWorlds-<version>-x86_64-linux-portable.tar.gz`: the portable
   package, see [Quick start](#quick-start).
@@ -115,7 +148,7 @@ published on the Releases page:
   `~/.config` and data and logs in the standard locations.
 
 System install in `/opt` (replace `VERSION` with the name of the package
-folder, e.g. `NoMoreWorlds-0.1.0-x86_64-linux`):
+folder, e.g. `NoMoreWorlds-0.1.1-x86_64-linux`):
 
 ```bash
 sudo tar xzf VERSION.tar.gz -C /opt
@@ -142,7 +175,7 @@ removal are described in [server/deploy/README.txt](server/deploy/README.txt)
 
 A browser viewer is in `devtool/src/devclient_pas2js/`, already compiled
 (`Viewer.js`): open `index.html`, it connects to `ws://localhost:9001/`;
-then press "Connect / Join" to join world 8.
+then press "Connect / Join" to join a game using id (see command `list` in server console).
 
 To rebuild it you need pas2js 3.x with its RTL (tested with 3.0.1): set the
 `pas2js=` line at the top of `compile.sh`, then run it. Note: the

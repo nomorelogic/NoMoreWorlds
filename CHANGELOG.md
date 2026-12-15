@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Until 1.0.0, any version may break the protocol, the file formats or the
 configuration.
 
-## [0.1.1] - Unreleased
+## [0.1.1] - 2026-12-15
 
 ### Added
 
@@ -86,5 +86,5 @@ Unidirectional transmission (server-to-client) of fixed-size binary frames conta
 - A viewer for development is provided. The viewer is compiled with pas2js, and both the source code and the pre-compiled, ready-to-use version are distributed in devtool/src/devclient_pas2js/. The viewer can be opened in any web browser (index.html) and displays a world; it allows you to take control of a creature and guide it using the keyboard or buttons..
 - Build scripts (`build.sh`, `clean.sh`, `ci-build.sh`) with default, debug and release profiles, and `package.sh`, which builds two Linux tar.gz packages (portable and system) with deploy instructions.
 
-[0.1.1]: https://github.com/nomorelogic/NoMoreWorlds/compare/v0.1.0...HEAD
+[0.1.1]: https://github.com/nomorelogic/NoMoreWorlds/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/nomorelogic/NoMoreWorlds/releases/tag/v0.1.0

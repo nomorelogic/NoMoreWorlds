@@ -26,7 +26,7 @@ uses
   NmWorlds.World,
   NmWorlds.WsProtocol,
   NmWorlds.Console,
-  GameProtocol,
+  NoMoreZombies.Protocol,
   NmWorlds.ServerUtils,
   NmWorlds.Log;
 

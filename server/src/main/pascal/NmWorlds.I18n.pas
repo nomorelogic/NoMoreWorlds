@@ -13,7 +13,7 @@ unit NmWorlds.I18n;
 { Server texts and translation loading.
 
   - All the server resourcestrings live in this unit, in English:
-    one .rsj -> one .pot. GameProtocol stays English only, without
+    one .rsj -> one .pot. NoMoreZombies.Protocol stays English only, without
     translations (development tool, shared with the pas2js viewer).
   - Translations: <resources>/languages/ServerMain.<language>.mo, compiled
     with msgfmt from the matching .po. The name follows the Lazarus project

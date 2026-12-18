@@ -23,7 +23,7 @@ uses
   mormot.net.ws.server,
   NmWorlds.World,
   NmWorlds.Log,
-  GameProtocol;
+  NoMoreZombies.Protocol;
 
 type
   { TWorldsWsProtocol

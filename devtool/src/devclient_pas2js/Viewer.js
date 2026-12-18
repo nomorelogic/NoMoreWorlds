@@ -2107,7 +2107,7 @@ rtl.module("SysUtils",["System","JS"],function () {
     $mod.LongDayNames = $impl.DefaultLongDayNames.slice(0);
   };
 },[]);
-rtl.module("GameProtocol",["System"],function () {
+rtl.module("NoMoreZombies.Protocol",["System"],function () {
   "use strict";
   var $mod = this;
   this.Z_SCALE = 0.1;
@@ -2143,7 +2143,7 @@ rtl.module("GameProtocol",["System"],function () {
     return Result;
   };
 });
-rtl.module("program",["System","JS","Web","weborworker","SysUtils","GameProtocol"],function () {
+rtl.module("program",["System","JS","Web","weborworker","SysUtils","NoMoreZombies.Protocol"],function () {
   "use strict";
   var $mod = this;
   this.DEFAULT_PORT = "9001";
@@ -2185,7 +2185,7 @@ rtl.module("program",["System","JS","Web","weborworker","SysUtils","GameProtocol
     var off = 0;
     dv = new DataView(aBuffer);
     count = rtl.trunc(aBuffer.byteLength / 14);
-    $mod.HotData = rtl.arraySetLength($mod.HotData,pas.GameProtocol.TEntityUpdate,count);
+    $mod.HotData = rtl.arraySetLength($mod.HotData,pas["NoMoreZombies.Protocol"].TEntityUpdate,count);
     for (var $l = 0, $end = count - 1; $l <= $end; $l++) {
       i = $l;
       off = i * 14;
@@ -2324,7 +2324,7 @@ rtl.module("program",["System","JS","Web","weborworker","SysUtils","GameProtocol
         $mod.Ctx.arc(px,py,12,0,2 * Math.PI);
         $mod.Ctx.stroke();
       };
-      heading = pas.GameProtocol.HeadingFromFixed($mod.HotData[i].Heading);
+      heading = pas["NoMoreZombies.Protocol"].HeadingFromFixed($mod.HotData[i].Heading);
       $mod.Ctx.strokeStyle = "#fff";
       $mod.Ctx.lineWidth = 2;
       $mod.Ctx.beginPath();
@@ -2333,7 +2333,7 @@ rtl.module("program",["System","JS","Web","weborworker","SysUtils","GameProtocol
       $mod.Ctx.stroke();
       $mod.Ctx.fillStyle = "#ccc";
       $mod.Ctx.font = "11px monospace";
-      $mod.Ctx.fillText(name + "  z=" + pas.SysUtils.FloatToStr(pas.GameProtocol.ZFromFixed($mod.HotData[i].Z)) + "  hp=" + pas.SysUtils.IntToStr(health),px + 10,py - 10);
+      $mod.Ctx.fillText(name + "  z=" + pas.SysUtils.FloatToStr(pas["NoMoreZombies.Protocol"].ZFromFixed($mod.HotData[i].Z)) + "  hp=" + pas.SysUtils.IntToStr(health),px + 10,py - 10);
     };
     window.requestAnimationFrame($mod.Draw);
   };

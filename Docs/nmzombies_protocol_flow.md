@@ -58,7 +58,7 @@ connection). The server also sends without a request:
 
 | Sender | Frame | When | Content |
 |---|---|---|---|
-| `TTickThread` -> `TWorldManager.TickAll` | binary | every tick (~20 per second), only to the observers of each game | entity stream (`TEntityUpdate`, 14 bytes per creature, see `GameProtocol`) |
+| `TTickThread` -> `TWorldManager.TickAll` | binary | every tick (~20 per second), only to the observers of each game | entity stream (`TEntityUpdate`, 14 bytes per creature, see `NoMoreZombies.Protocol`) |
 | `TWorldManager.NotifyGameClients` | text | game paused or dropped from the console | `{"event":"paused","game":N}` / `{"event":"dropped","game":N}` |
 
 ## Commands (client to server, text frames)

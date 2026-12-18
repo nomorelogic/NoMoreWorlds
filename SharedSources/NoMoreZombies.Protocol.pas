@@ -5,7 +5,7 @@
   Copyright (c) 2026 Basso Marcello (aka nomorelogic)
   https://github.com/nomorelogic/NoMoreWorlds }
 
-unit GameProtocol;
+unit NoMoreZombies.Protocol;
 
 {$mode objfpc}{$H+}
 

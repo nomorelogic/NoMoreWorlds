@@ -27,7 +27,7 @@ uses
   NmWorlds.Db,
   NmWorlds.ServerUtils,
   NmWorlds.Log,
-  GameProtocol;
+  NoMoreZombies.Protocol;
 
 const
   NMZ_DATASTORETYPE_FS = 'fs';
@@ -93,7 +93,7 @@ type
   { TCreature
     whole single creature mapped in RAM.
     Not all fields are binary packaged to update remote clients.
-    High frequency fields are handled by TEntityUpdate in GameProtocol.
+    High frequency fields are handled by TEntityUpdate in NoMoreZombies.Protocol.
   }
   TCreature = class
   private
@@ -105,7 +105,7 @@ type
     fX, fY, fZ: Single;
     fHealth: Byte;
     fHeading: Single;  // radians, 0..2*Pi - quantized to 1 byte only
-                       // on the wire (see HeadingToFixed in GameProtocol)
+                       // on the wire (see HeadingToFixed in NoMoreZombies.Protocol)
     fControlledBy: THttpServerConnectionID;  // 0 = no control from a remote player
     fPrevControlState: TControlState;        // state to set when remote player releases control
 
@@ -508,7 +508,7 @@ end;
 procedure TCreature.ToEntityUpdate(out aUpdate: TEntityUpdate);
 begin
   // ControlState is not included: it is cold data, sent as a separate
-  // JSON event when it actually changes (see note in GameProtocol.pas)
+  // JSON event when it actually changes (see note in NoMoreZombies.Protocol.pas)
   aUpdate.EntityId := fIdCreature;
   aUpdate.X := fX;
   aUpdate.Y := fY;

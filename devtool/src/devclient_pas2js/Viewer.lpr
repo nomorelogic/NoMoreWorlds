@@ -11,7 +11,7 @@ program Viewer;
 
 uses
   JS, Web, WebOrWorker, SysUtils,
-  GameProtocol;
+  NoMoreZombies.Protocol;
 
 const
   // default server port (Server.Port in the .cfg); another port can be chosen

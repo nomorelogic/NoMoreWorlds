@@ -31,6 +31,7 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 MORMOT_SRC="$PROJECT_ROOT/mormot2/vendor/mORMot2/src"
 SHARED_SRC="$PROJECT_ROOT/SharedSources"
 MAIN_SRC_DIR="$SCRIPT_DIR/src/main/pascal"
+GAMES_SRC_DIR="$MAIN_SRC_DIR/games"   # world kinds (NoMoreZombies.*, ...)
 MAIN_SOURCE="$MAIN_SRC_DIR/ServerMain.pas"
 
 OUT_DIR="$SCRIPT_DIR/target"
@@ -87,11 +88,11 @@ mkdir -p "$UNITS_DIR"
 # FPC recompiles a unit only when its source changes, not when the options
 # change (-dNMZ_DEBUG, -g, ...): switching profile would reuse units
 # compiled with the wrong options. So only the compiled files of the
-# project's units (src/main/pascal and SharedSources) are deleted, and they
+# project's units (src/main/pascal, its games folder and SharedSources) are deleted, and they
 # are always recompiled; the mORMot ones stay and are not recompiled
 # (faster than -B, which recompiles everything).
 shopt -s nullglob
-for src in "$MAIN_SRC_DIR"/*.pas "$MAIN_SRC_DIR"/*.pp "$SHARED_SRC"/*.pas "$SHARED_SRC"/*.pp; do
+for src in "$MAIN_SRC_DIR"/*.pas "$MAIN_SRC_DIR"/*.pp "$GAMES_SRC_DIR"/*.pas "$GAMES_SRC_DIR"/*.pp "$SHARED_SRC"/*.pas "$SHARED_SRC"/*.pp; do
   base="$(basename "${src%.*}")"
   find "$UNITS_DIR" -maxdepth 1 -type f -iname "$base.*" -delete
 done
@@ -106,6 +107,8 @@ for p in "${MORMOT_PATHS[@]}"; do
 done
 FU_FLAGS+=("-Fu$SHARED_SRC" "-Fi$SHARED_SRC")
 FU_FLAGS+=("-Fu$MAIN_SRC_DIR")
+# games: NmWorlds.inc is in MAIN_SRC_DIR, hence the -Fi
+FU_FLAGS+=("-Fu$GAMES_SRC_DIR" "-Fi$MAIN_SRC_DIR")
 # mORMot2 static libraries (libdeflatepas.a, etc.) for the compiler's platform
 FU_FLAGS+=("-Fl$MORMOT_SRC/../static/$("$FPC" -iTP)-$("$FPC" -iTO)")
 

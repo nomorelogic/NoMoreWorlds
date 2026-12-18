@@ -24,6 +24,7 @@ uses
   SysUtils,
   mormot.core.base,
   NmWorlds.World,
+  NmWorlds.Game,
   NmWorlds.I18n;
 
 // reads lines and executes commands until "quit" or until stdin is closed
@@ -122,7 +123,7 @@ var
   cmd, arg: string;
   id: Cardinal;
   all: boolean;
-  world: TWorld;
+  world: TGame;
 begin
   parts := ALine.Split([' ', #9], TStringSplitOptions.ExcludeEmpty);
   cmd := LowerCase(parts[0]);

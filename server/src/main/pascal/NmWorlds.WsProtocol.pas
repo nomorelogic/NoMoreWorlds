@@ -22,8 +22,11 @@ uses
   mormot.net.ws.core,
   mormot.net.ws.server,
   NmWorlds.World,
+  NmWorlds.Game,
   NmWorlds.Log,
-  NoMoreZombies.Protocol;
+  // TRANSITIONAL: control/release/input still handled here, they move
+  // into the game with TGame.HandleCommand
+  NoMoreZombies.Game;
 
 type
   { TWorldsWsProtocol
@@ -58,6 +61,16 @@ type
 
 implementation
 
+// TRANSITIONAL: the client's game as a NoMoreZombies game, nil if the
+// client has not joined a game or the game is of another kind
+function ZombiesGameOf(aGame: TGame): TGameOf_NoMoreZombies;
+begin
+  if aGame is TGameOf_NoMoreZombies then
+    Result := TGameOf_NoMoreZombies(aGame)
+  else
+    Result := nil;
+end;
+
 constructor TWorldsWsProtocol.Create(const aUri: RawUtf8; aWorldMgr: TWorldManager);
 begin
   // 'nomoreworlds' = value of the Sec-WebSocket-Protocol header
@@ -76,7 +89,7 @@ procedure TWorldsWsProtocol.HandleJoinCommand(Sender: TWebSocketProcess;
 var
   doc: variant;
   idGame: integer;
-  world: TWorld;
+  game: TGame;
   connID: THttpServerConnectionID;
 begin
   doc := _JsonFast(aJson);
@@ -101,10 +114,10 @@ begin
 
   // id_game 0 = initial world, never a game
   if idGame > 0 then
-    world := fWorldMgr.FindGame(idGame)
+    game := fWorldMgr.FindGame(idGame)
   else
-    world := nil;
-  if world = nil then
+    game := nil;
+  if game = nil then
   begin
     // a successful join replies with the snapshot, a failed one with an
     // event, so the client is not left waiting without knowing
@@ -114,10 +127,10 @@ begin
     Exit;
   end;
 
-  world.AddClient(connID);
-  fWorldMgr.SendToClient(connID, world.BuildJoinSnapshotJson);
+  game.ClientJoined(connID);
+  fWorldMgr.SendToClient(connID, game.BuildJoinJson);
   TNmzLog.Add.Log(sllInfo, 'WS: connection % joined game % (world %)',
-    [connID, idGame, world.IdWorld]);
+    [connID, idGame, game.IdWorld]);
 end;
 
 procedure TWorldsWsProtocol.HandleCommand(Sender: TWebSocketProcess;
@@ -156,11 +169,11 @@ procedure TWorldsWsProtocol.HandleControlCommand(Sender: TWebSocketProcess;
   aIdCreature: integer);
 var
   connID: THttpServerConnectionID;
-  world: TWorld;
+  world: TGameOf_NoMoreZombies;
   reason: RawUtf8;
 begin
   connID := Sender.Protocol.ConnectionID;
-  world := fWorldMgr.FindClientWorld(connID);
+  world := ZombiesGameOf(fWorldMgr.FindClientWorld(connID));
   if world = nil then
     reason := 'join a game first'
   else if (aIdCreature <= 0) or (aIdCreature > High(Word)) then
@@ -183,11 +196,11 @@ end;
 procedure TWorldsWsProtocol.HandleReleaseCommand(Sender: TWebSocketProcess);
 var
   connID: THttpServerConnectionID;
-  world: TWorld;
+  world: TGameOf_NoMoreZombies;
   released: Word;
 begin
   connID := Sender.Protocol.ConnectionID;
-  world := fWorldMgr.FindClientWorld(connID);
+  world := ZombiesGameOf(fWorldMgr.FindClientWorld(connID));
   released := 0;
   if world <> nil then
     released := world.ReleaseControl(connID);
@@ -204,7 +217,7 @@ procedure TWorldsWsProtocol.HandleInputCommand(Sender: TWebSocketProcess;
   const aDoc: variant);
 var
   connID: THttpServerConnectionID;
-  world: TWorld;
+  world: TGameOf_NoMoreZombies;
   turn, gait: integer;
   reason: RawUtf8;
 begin
@@ -219,7 +232,7 @@ begin
     reason := 'gait must be 0, 1 or 2'
   else
   begin
-    world := fWorldMgr.FindClientWorld(connID);
+    world := ZombiesGameOf(fWorldMgr.FindClientWorld(connID));
     if (world = nil) or (world.SetInput(connID, turn, gait) = 0) then
       reason := 'no creature under your control';
   end;

@@ -26,9 +26,11 @@ uses
   NmWorlds.World,
   NmWorlds.WsProtocol,
   NmWorlds.Console,
-  NoMoreZombies.Protocol,
   NmWorlds.ServerUtils,
-  NmWorlds.Log;
+  NmWorlds.Log,
+  // world kinds compiled in: each unit registers its kind in its
+  // initialization section (only the units listed here are linked)
+  NoMoreZombies.Game;
 
 type
   { TTickThread

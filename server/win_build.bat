@@ -51,6 +51,8 @@ for %%I in ("%SCRIPT_DIR%\..") do set "PROJECT_ROOT=%%~fI"
 set "MORMOT_SRC=%PROJECT_ROOT%\mormot2\vendor\mORMot2\src"
 set "SHARED_SRC=%PROJECT_ROOT%\SharedSources"
 set "MAIN_SRC_DIR=%SCRIPT_DIR%\src\main\pascal"
+rem world kinds (NoMoreZombies.*, ...)
+set "GAMES_SRC_DIR=%MAIN_SRC_DIR%\games"
 set "MAIN_SOURCE=%MAIN_SRC_DIR%\ServerMain.pas"
 
 set "OUT_DIR=%SCRIPT_DIR%\target"
@@ -90,7 +92,7 @@ rem --- Cleanup of the project's compiled units ---
 rem FPC recompiles a unit only when its source changes, not when the options
 rem change: only the compiled files of the project's units are deleted (see
 rem unix_build.sh), the mORMot ones stay.
-for %%S in ("%MAIN_SRC_DIR%\*.pas" "%MAIN_SRC_DIR%\*.pp" "%SHARED_SRC%\*.pas" "%SHARED_SRC%\*.pp") do (
+for %%S in ("%MAIN_SRC_DIR%\*.pas" "%MAIN_SRC_DIR%\*.pp" "%GAMES_SRC_DIR%\*.pas" "%GAMES_SRC_DIR%\*.pp" "%SHARED_SRC%\*.pas" "%SHARED_SRC%\*.pp") do (
   if exist "%UNITS_DIR%\%%~nS.*" del /q "%UNITS_DIR%\%%~nS.*"
 )
 
@@ -112,6 +114,8 @@ set "PATH_FLAGS="
 for %%P in (core net db rest orm lib crypt) do call :add_mormot_path %%P
 set PATH_FLAGS=%PATH_FLAGS% "-Fu%SHARED_SRC%" "-Fi%SHARED_SRC%"
 set PATH_FLAGS=%PATH_FLAGS% "-Fu%MAIN_SRC_DIR%"
+rem games: NmWorlds.inc is in MAIN_SRC_DIR, hence the -Fi
+set PATH_FLAGS=%PATH_FLAGS% "-Fu%GAMES_SRC_DIR%" "-Fi%MAIN_SRC_DIR%"
 set PATH_FLAGS=%PATH_FLAGS% "-Fl%STATIC_DIR%"
 
 rem --- Compiler options: same as unix_build.sh and the build modes of ServerMain.lpi ---

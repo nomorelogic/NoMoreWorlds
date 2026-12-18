@@ -26,9 +26,9 @@
             <Filename Value="../../../target/nomoreworlds-server"/>
           </Target>
           <SearchPaths>
-            <IncludeFiles Value="$(ProjOutDir)"/>
+            <IncludeFiles Value="$(ProjOutDir);."/>
             <Libraries Value="../../../../mormot2/vendor/mORMot2/static/$(TargetCPU)-$(TargetOS)"/>
-            <OtherUnitFiles Value="../../../../mormot2/vendor/mORMot2/src/core;../../../../mormot2/vendor/mORMot2/src/net;../../../../mormot2/vendor/mORMot2/src/db;../../../../mormot2/vendor/mORMot2/src/rest;../../../../mormot2/vendor/mORMot2/src/lib;../../../../mormot2/vendor/mORMot2/src/crypt;../../../../mormot2/vendor/mORMot2/src/orm;../../../../mormot2/vendor/mORMot2/src/soa;../../../../SharedSources"/>
+            <OtherUnitFiles Value="../../../../mormot2/vendor/mORMot2/src/core;../../../../mormot2/vendor/mORMot2/src/net;../../../../mormot2/vendor/mORMot2/src/db;../../../../mormot2/vendor/mORMot2/src/rest;../../../../mormot2/vendor/mORMot2/src/lib;../../../../mormot2/vendor/mORMot2/src/crypt;../../../../mormot2/vendor/mORMot2/src/orm;../../../../mormot2/vendor/mORMot2/src/soa;../../../../SharedSources;games"/>
             <UnitOutputDirectory Value="../../../target/lazarus/$(TargetCPU)-$(TargetOS)"/>
           </SearchPaths>
           <Parsing>
@@ -69,9 +69,9 @@
             <Filename Value="../../../target/nomoreworlds-server"/>
           </Target>
           <SearchPaths>
-            <IncludeFiles Value="$(ProjOutDir)"/>
+            <IncludeFiles Value="$(ProjOutDir);."/>
             <Libraries Value="../../../../mormot2/vendor/mORMot2/static/$(TargetCPU)-$(TargetOS)"/>
-            <OtherUnitFiles Value="../../../../mormot2/vendor/mORMot2/src/core;../../../../mormot2/vendor/mORMot2/src/net;../../../../mormot2/vendor/mORMot2/src/db;../../../../mormot2/vendor/mORMot2/src/rest;../../../../mormot2/vendor/mORMot2/src/lib;../../../../mormot2/vendor/mORMot2/src/crypt;../../../../mormot2/vendor/mORMot2/src/orm;../../../../mormot2/vendor/mORMot2/src/soa;../../../../SharedSources"/>
+            <OtherUnitFiles Value="../../../../mormot2/vendor/mORMot2/src/core;../../../../mormot2/vendor/mORMot2/src/net;../../../../mormot2/vendor/mORMot2/src/db;../../../../mormot2/vendor/mORMot2/src/rest;../../../../mormot2/vendor/mORMot2/src/lib;../../../../mormot2/vendor/mORMot2/src/crypt;../../../../mormot2/vendor/mORMot2/src/orm;../../../../mormot2/vendor/mORMot2/src/soa;../../../../SharedSources;games"/>
             <UnitOutputDirectory Value="../../../target/lazarus/$(TargetCPU)-$(TargetOS)"/>
           </SearchPaths>
           <CodeGeneration>
@@ -122,9 +122,9 @@
       <Filename Value="../../../target/nomoreworlds-server"/>
     </Target>
     <SearchPaths>
-      <IncludeFiles Value="$(ProjOutDir)"/>
+      <IncludeFiles Value="$(ProjOutDir);."/>
       <Libraries Value="../../../../mormot2/vendor/mORMot2/static/$(TargetCPU)-$(TargetOS)"/>
-      <OtherUnitFiles Value="../../../../mormot2/vendor/mORMot2/src/core;../../../../mormot2/vendor/mORMot2/src/net;../../../../mormot2/vendor/mORMot2/src/db;../../../../mormot2/vendor/mORMot2/src/rest;../../../../mormot2/vendor/mORMot2/src/lib;../../../../mormot2/vendor/mORMot2/src/crypt;../../../../mormot2/vendor/mORMot2/src/orm;../../../../mormot2/vendor/mORMot2/src/soa;../../../../SharedSources"/>
+      <OtherUnitFiles Value="../../../../mormot2/vendor/mORMot2/src/core;../../../../mormot2/vendor/mORMot2/src/net;../../../../mormot2/vendor/mORMot2/src/db;../../../../mormot2/vendor/mORMot2/src/rest;../../../../mormot2/vendor/mORMot2/src/lib;../../../../mormot2/vendor/mORMot2/src/crypt;../../../../mormot2/vendor/mORMot2/src/orm;../../../../mormot2/vendor/mORMot2/src/soa;../../../../SharedSources;games"/>
       <UnitOutputDirectory Value="../../../target/lazarus/$(TargetCPU)-$(TargetOS)"/>
     </SearchPaths>
     <Other>

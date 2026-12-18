@@ -23,6 +23,7 @@ uses
   mormot.core.text,
   mormot.core.log,
   mormot.core.variants,
+  mormot.core.json,
   mormot.net.http,
   NmWorlds.Game,
   NmWorlds.Log,
@@ -95,8 +96,23 @@ type
     procedure ParseCreatures(const Arr: TDocVariantData; const AWhere: string);
     // copy for the high frequency client update, ready to serialize
     function Snapshot: TEntityUpdateArray;
-    // releases the connection's creature
+    // releases the connection's creature and restores its previous
+    // control state; returns its id, 0 if it controlled none
     function ReleaseControlLocked(aConnectionID: THttpServerConnectionID): Word;
+    // joins a connection to a creature (only if csAI or csDormant and
+    // doesn't have controllers); 1 creature controlled per client
+    function TakeControl(aIdCreature: Word; aConnectionID: THttpServerConnectionID;
+      out aReason: RawUtf8): boolean;
+    // sets turn and gait of the creature controlled by a connection;
+    // returns its id, 0 if it controls none
+    function SetInput(aConnectionID: THttpServerConnectionID;
+      aTurn: ShortInt; aGait: Byte): Word;
+    // client commands (see DoHandleCommand): aReply = JSON to send back
+    procedure CmdControl(aConnectionID: THttpServerConnectionID;
+      const aDoc: TDocVariantData; out aReply: RawUtf8);
+    procedure CmdRelease(aConnectionID: THttpServerConnectionID; out aReply: RawUtf8);
+    procedure CmdInput(aConnectionID: THttpServerConnectionID;
+      const aDoc: TDocVariantData; out aReply: RawUtf8);
   protected
     procedure DoLoadState(const aState: TDocVariantData); override;
     procedure DoSaveState(var aState: TDocVariantData); override;
@@ -105,6 +121,10 @@ type
     procedure DoAddJoinState(var aState: TDocVariantData); override;
     procedure DoClientLeft(aConnectionID: THttpServerConnectionID); override;
     function DoReportInfo: RawUtf8; override;
+    // commands: control, release, input
+    function DoHandleCommand(aConnectionID: THttpServerConnectionID;
+      const aCmd: RawUtf8; const aDoc: TDocVariantData;
+      out aReply: RawUtf8): boolean; override;
   public
     class function DefaultHasTick: boolean; override;
     constructor Create(const aData: TWorldData; aSendText: TGameSendText); override;
@@ -124,19 +144,6 @@ type
 
     // removes all creatures from the game
     procedure ClearCreatures;
-
-    // joins a connection to a creature (only if csAI or csDormant and doesn't have controllers)
-    // 1 creature controlled per client
-    function TakeControl(aIdCreature: Word; aConnectionID: THttpServerConnectionID;
-      out aReason: RawUtf8): boolean;
-
-    // releases the creature controlled by a connection
-    // and restores its previous control state
-    function ReleaseControl(aConnectionID: THttpServerConnectionID): Word;
-
-    // sets turn and gait of the creature controlled by a connection
-    function SetInput(aConnectionID: THttpServerConnectionID;
-      aTurn: ShortInt; aGait: Byte): Word;
   end;
 
 implementation
@@ -579,49 +586,34 @@ var
 begin
   Result := False;
   aReason := '';
-  fLock.Lock;
-  try
-    target := nil;
-    for i := 0 to fCreatures.Count - 1 do
+  target := nil;
+  for i := 0 to fCreatures.Count - 1 do
+  begin
+    c := TCreature(fCreatures[i]);
+    if c.IdCreature = aIdCreature then
     begin
-      c := TCreature(fCreatures[i]);
-      if c.IdCreature = aIdCreature then
-      begin
-        target := c;
-        Break;
-      end;
+      target := c;
+      Break;
     end;
-
-    if target = nil then
-      aReason := 'creature not found'
-    else if target.fControlledBy = aConnectionID then
-      Result := True  // already its own: nothing to change
-    else if target.fControlledBy <> 0 then
-      aReason := 'creature already controlled by another player'
-    else if not (target.fControlState in [csAI, csDormant]) then
-      aReason := 'creature not controllable (neither AI nor dormant)'
-    else
-    begin
-      ReleaseControlLocked(aConnectionID);
-      target.fPrevControlState := target.fControlState;
-      target.fControlState := csActive;
-      target.fControlledBy := aConnectionID;
-      target.fTurn := 0;   // stands still after being taken until an input arrives
-      target.fGait := 0;
-      Result := True;
-    end;
-  finally
-    fLock.UnLock;
   end;
-end;
 
-function TGameOf_NoMoreZombies.ReleaseControl(aConnectionID: THttpServerConnectionID): Word;
-begin
-  fLock.Lock;
-  try
-    Result := ReleaseControlLocked(aConnectionID);
-  finally
-    fLock.UnLock;
+  if target = nil then
+    aReason := 'creature not found'
+  else if target.fControlledBy = aConnectionID then
+    Result := True  // already its own: nothing to change
+  else if target.fControlledBy <> 0 then
+    aReason := 'creature already controlled by another player'
+  else if not (target.fControlState in [csAI, csDormant]) then
+    aReason := 'creature not controllable (neither AI nor dormant)'
+  else
+  begin
+    ReleaseControlLocked(aConnectionID);
+    target.fPrevControlState := target.fControlState;
+    target.fControlState := csActive;
+    target.fControlledBy := aConnectionID;
+    target.fTurn := 0;   // stands still after being taken until an input arrives
+    target.fGait := 0;
+    Result := True;
   end;
 end;
 
@@ -632,22 +624,96 @@ var
   c: TCreature;
 begin
   Result := 0;
-  fLock.Lock;
-  try
-    for i := 0 to fCreatures.Count - 1 do
+  for i := 0 to fCreatures.Count - 1 do
+  begin
+    c := TCreature(fCreatures[i]);
+    if c.fControlledBy = aConnectionID then
     begin
-      c := TCreature(fCreatures[i]);
-      if c.fControlledBy = aConnectionID then
-      begin
-        c.fTurn := aTurn;
-        c.fGait := aGait;
-        Result := c.IdCreature;
-        Exit;
-      end;
+      c.fTurn := aTurn;
+      c.fGait := aGait;
+      Result := c.IdCreature;
+      Exit;
     end;
-  finally
-    fLock.UnLock;
   end;
+end;
+
+function TGameOf_NoMoreZombies.DoHandleCommand(aConnectionID: THttpServerConnectionID;
+  const aCmd: RawUtf8; const aDoc: TDocVariantData; out aReply: RawUtf8): boolean;
+begin
+  aReply := '';
+  Result := True;
+  if aCmd = 'control' then
+    CmdControl(aConnectionID, aDoc, aReply)
+  else if aCmd = 'release' then
+    CmdRelease(aConnectionID, aReply)
+  else if aCmd = 'input' then
+    CmdInput(aConnectionID, aDoc, aReply)
+  else
+    Result := False;
+end;
+
+// {"cmd":"control","id":N} - takes control of creature N
+procedure TGameOf_NoMoreZombies.CmdControl(aConnectionID: THttpServerConnectionID;
+  const aDoc: TDocVariantData; out aReply: RawUtf8);
+var
+  id: integer;
+  reason: RawUtf8;
+begin
+  // client data: if "id" is missing or not an integer it becomes 0
+  // (refused below) instead of raising a conversion error
+  if not VariantToInteger(aDoc.GetValueOrDefault('id', 0), id) then
+    id := 0;
+  if (id <= 0) or (id > High(Word)) then
+    reason := 'invalid creature id'
+  else if TakeControl(id, aConnectionID, reason) then
+  begin
+    aReply := JsonEncode(['event', 'control', 'ok', true, 'id', id]);
+    TNmzLog.Add.Log(sllInfo, 'WS: connection % controls creature % in game %',
+      [aConnectionID, id, IdGame]);
+    Exit;
+  end;
+
+  aReply := JsonEncode(['event', 'control', 'ok', false, 'id', id, 'reason', reason]);
+  TNmzLog.Add.Log(sllInfo, 'WS: control refused (connID=%, creature %): %',
+    [aConnectionID, id, reason]);
+end;
+
+// {"cmd":"release"} - releases the controlled creature
+procedure TGameOf_NoMoreZombies.CmdRelease(aConnectionID: THttpServerConnectionID;
+  out aReply: RawUtf8);
+var
+  released: Word;
+begin
+  released := ReleaseControlLocked(aConnectionID);
+  // reply even if nothing was controlled: the client goes back to "free" anyway
+  aReply := JsonEncode(['event', 'release', 'id', released]);
+  if released <> 0 then
+    TNmzLog.Add.Log(sllInfo, 'WS: connection % released creature %', [aConnectionID, released]);
+end;
+
+// {"cmd":"input","turn":-1|0|1,"gait":0|1|2} - held state of the controls,
+// sent by the client only when it changes. No reply if accepted (the effect
+// shows in the binary frames); a reply only when refused.
+procedure TGameOf_NoMoreZombies.CmdInput(aConnectionID: THttpServerConnectionID;
+  const aDoc: TDocVariantData; out aReply: RawUtf8);
+var
+  turn, gait: integer;
+  reason: RawUtf8;
+begin
+  aReply := '';
+  reason := '';
+  // client data: integers within the allowed ranges, otherwise refused
+  if not VariantToInteger(aDoc.GetValueOrDefault('turn', 0), turn) or
+     (turn < -1) or (turn > 1) then
+    reason := 'turn must be -1, 0 or 1'
+  else if not VariantToInteger(aDoc.GetValueOrDefault('gait', 0), gait) or
+     (gait < 0) or (gait > 2) then
+    reason := 'gait must be 0, 1 or 2'
+  else if SetInput(aConnectionID, turn, gait) = 0 then
+    reason := 'no creature under your control';
+
+  if reason <> '' then
+    aReply := JsonEncode(['event', 'input', 'ok', false, 'reason', reason]);
 end;
 
 initialization

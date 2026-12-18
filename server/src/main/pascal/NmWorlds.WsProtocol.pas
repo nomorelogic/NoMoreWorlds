@@ -23,10 +23,7 @@ uses
   mormot.net.ws.server,
   NmWorlds.World,
   NmWorlds.Game,
-  NmWorlds.Log,
-  // TRANSITIONAL: control/release/input still handled here, they move
-  // into the game with TGame.HandleCommand
-  NoMoreZombies.Game;
+  NmWorlds.Log;
 
 type
   { TWorldsWsProtocol
@@ -45,11 +42,9 @@ type
   protected
     procedure OnFrame(Sender: TWebSocketProcess; const Frame: TWebSocketFrame);
     procedure HandleJoinCommand(Sender: TWebSocketProcess; const aJson: RawUtf8);
-    // dispatches the JSON commands by "cmd": join, control, release, input
+    // dispatches the JSON commands by "cmd": the engine handles join
+    // (and reserves leave), every other command goes to the client's game
     procedure HandleCommand(Sender: TWebSocketProcess; const aJson: RawUtf8);
-    procedure HandleControlCommand(Sender: TWebSocketProcess; aIdCreature: integer);
-    procedure HandleReleaseCommand(Sender: TWebSocketProcess);
-    procedure HandleInputCommand(Sender: TWebSocketProcess; const aDoc: variant);
   public
     constructor Create(const aUri: RawUtf8; aWorldMgr: TWorldManager);
 
@@ -60,16 +55,6 @@ type
   end;
 
 implementation
-
-// TRANSITIONAL: the client's game as a NoMoreZombies game, nil if the
-// client has not joined a game or the game is of another kind
-function ZombiesGameOf(aGame: TGame): TGameOf_NoMoreZombies;
-begin
-  if aGame is TGameOf_NoMoreZombies then
-    Result := TGameOf_NoMoreZombies(aGame)
-  else
-    Result := nil;
-end;
 
 constructor TWorldsWsProtocol.Create(const aUri: RawUtf8; aWorldMgr: TWorldManager);
 begin
@@ -138,108 +123,41 @@ procedure TWorldsWsProtocol.HandleCommand(Sender: TWebSocketProcess;
 var
   doc: variant;
   cmd: RawUtf8;
-  id: integer;
+  connID: THttpServerConnectionID;
+  game: TGame;
+  handled: boolean;
 begin
   {$IFDEF NMZ_LOG_WS_CONTENT}
   if NmzLogWsText then
     TNmzLog.Add.Log(sllDebug, 'WS in: conn % %', [Sender.Protocol.ConnectionID, aJson]);
   {$ENDIF}
+  connID := Sender.Protocol.ConnectionID;
   doc := _JsonFast(aJson);
   cmd := DocVariantData(doc)^.GetValueOrDefault('cmd', '');
   if cmd = 'join' then
-    HandleJoinCommand(Sender, aJson)
-  else if cmd = 'control' then
   begin
-    // client data: if "id" is missing or not an integer it becomes 0
-    // (refused by HandleControlCommand) instead of raising a conversion error
-    if not VariantToInteger(DocVariantData(doc)^.GetValueOrDefault('id', 0), id) then
-      id := 0;
-    HandleControlCommand(Sender, id);
-  end
-  else if cmd = 'release' then
-    HandleReleaseCommand(Sender)
-  else if cmd = 'input' then
-    HandleInputCommand(Sender, doc)
-  else
-    TNmzLog.Add.Log(sllWarning, 'WS: unrecognized JSON command (% bytes) from connection %',
-      [Length(aJson), Sender.Protocol.ConnectionID]);
-end;
-
-procedure TWorldsWsProtocol.HandleControlCommand(Sender: TWebSocketProcess;
-  aIdCreature: integer);
-var
-  connID: THttpServerConnectionID;
-  world: TGameOf_NoMoreZombies;
-  reason: RawUtf8;
-begin
-  connID := Sender.Protocol.ConnectionID;
-  world := ZombiesGameOf(fWorldMgr.FindClientWorld(connID));
-  if world = nil then
-    reason := 'join a game first'
-  else if (aIdCreature <= 0) or (aIdCreature > High(Word)) then
-    reason := 'invalid creature id'
-  else if world.TakeControl(aIdCreature, connID, reason) then
-  begin
-    fWorldMgr.SendToClient(connID,
-      JsonEncode(['event', 'control', 'ok', true, 'id', aIdCreature]));
-    TNmzLog.Add.Log(sllInfo, 'WS: connection % controls creature % in game %',
-      [connID, aIdCreature, world.IdGame]);
+    HandleJoinCommand(Sender, aJson);
     Exit;
   end;
 
-  fWorldMgr.SendToClient(connID,
-    JsonEncode(['event', 'control', 'ok', false, 'id', aIdCreature, 'reason', reason]));
-  TNmzLog.Add.Log(sllInfo, 'WS: control refused (connID=%, creature %): %',
-    [connID, aIdCreature, reason]);
-end;
-
-procedure TWorldsWsProtocol.HandleReleaseCommand(Sender: TWebSocketProcess);
-var
-  connID: THttpServerConnectionID;
-  world: TGameOf_NoMoreZombies;
-  released: Word;
-begin
-  connID := Sender.Protocol.ConnectionID;
-  world := ZombiesGameOf(fWorldMgr.FindClientWorld(connID));
-  released := 0;
-  if world <> nil then
-    released := world.ReleaseControl(connID);
-  // reply even if nothing was controlled: the client goes back to "free" anyway
-  fWorldMgr.SendToClient(connID, JsonEncode(['event', 'release', 'id', released]));
-  if released <> 0 then
-    TNmzLog.Add.Log(sllInfo, 'WS: connection % released creature %', [connID, released]);
-end;
-
-// {"cmd":"input","turn":-1|0|1,"gait":0|1|2} - held state of the controls,
-// sent by the client only when it changes. No reply if accepted (the effect
-// shows in the binary frames); a reply only when refused.
-procedure TWorldsWsProtocol.HandleInputCommand(Sender: TWebSocketProcess;
-  const aDoc: variant);
-var
-  connID: THttpServerConnectionID;
-  world: TGameOf_NoMoreZombies;
-  turn, gait: integer;
-  reason: RawUtf8;
-begin
-  connID := Sender.Protocol.ConnectionID;
-  reason := '';
-  // client data: integers within the allowed ranges, otherwise refused
-  if not VariantToInteger(DocVariantData(aDoc)^.GetValueOrDefault('turn', 0), turn) or
-     (turn < -1) or (turn > 1) then
-    reason := 'turn must be -1, 0 or 1'
-  else if not VariantToInteger(DocVariantData(aDoc)^.GetValueOrDefault('gait', 0), gait) or
-     (gait < 0) or (gait > 2) then
-    reason := 'gait must be 0, 1 or 2'
-  else
+  // engine commands: 'leave' is reserved (not implemented yet), a game
+  // never receives it; '' = no "cmd" at all
+  handled := False;
+  if (cmd <> '') and (cmd <> 'leave') then
   begin
-    world := ZombiesGameOf(fWorldMgr.FindClientWorld(connID));
-    if (world = nil) or (world.SetInput(connID, turn, gait) = 0) then
-      reason := 'no creature under your control';
+    game := fWorldMgr.FindClientWorld(connID);
+    if game = nil then
+    begin
+      fWorldMgr.SendToClient(connID,
+        JsonEncode(['event', cmd, 'ok', false, 'reason', 'join a game first']));
+      Exit;
+    end;
+    handled := game.HandleCommand(connID, cmd, DocVariantData(doc)^);
   end;
-
-  if reason <> '' then
-    fWorldMgr.SendToClient(connID,
-      JsonEncode(['event', 'input', 'ok', false, 'reason', reason]));
+  if not handled then
+    // content is not logged: it may contain private data (see Log.WsText)
+    TNmzLog.Add.Log(sllWarning, 'WS: unrecognized JSON command (% bytes) from connection %',
+      [Length(aJson), connID]);
 end;
 
 procedure TWorldsWsProtocol.OnFrame(Sender: TWebSocketProcess;

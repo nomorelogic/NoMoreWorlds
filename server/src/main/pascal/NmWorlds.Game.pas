@@ -109,6 +109,14 @@ type
     procedure DoClientLeft(aConnectionID: THttpServerConnectionID); virtual;
     // short readable summary for logs and console, e.g. 'creatures=10'
     function DoReportInfo: RawUtf8; virtual;
+    // a JSON command from a client of this game; aDoc = the whole message,
+    // aCmd = its "cmd". Returns False if the command is not known.
+    // aReply, if not empty, is sent to aConnectionID after the lock is
+    // released (a slow client does not hold up the tick).
+    // Default: False (no commands)
+    function DoHandleCommand(aConnectionID: THttpServerConnectionID;
+      const aCmd: RawUtf8; const aDoc: TDocVariantData;
+      out aReply: RawUtf8): boolean; virtual;
 
     // services for the derived classes: text frames to this game's clients
     procedure SendTo(aConnectionID: THttpServerConnectionID; const aJson: RawUtf8);
@@ -152,6 +160,11 @@ type
 
     // see DoReportInfo
     function ReportInfo: RawUtf8;
+
+    // a JSON command from a client of this game (see DoHandleCommand);
+    // True if the game handled it
+    function HandleCommand(aConnectionID: THttpServerConnectionID;
+      const aCmd: RawUtf8; const aDoc: TDocVariantData): boolean;
 
     property WorldKind: RawUtf8 read fWorldKind;
     property IdWorld: Cardinal read fIdWorld;
@@ -356,6 +369,13 @@ begin
   Result := '';
 end;
 
+function TGame.DoHandleCommand(aConnectionID: THttpServerConnectionID;
+  const aCmd: RawUtf8; const aDoc: TDocVariantData; out aReply: RawUtf8): boolean;
+begin
+  aReply := '';
+  Result := False;
+end;
+
 procedure TGame.SendTo(aConnectionID: THttpServerConnectionID; const aJson: RawUtf8);
 begin
   if Assigned(fSendText) then
@@ -540,6 +560,21 @@ begin
   finally
     fLock.UnLock;
   end;
+end;
+
+function TGame.HandleCommand(aConnectionID: THttpServerConnectionID;
+  const aCmd: RawUtf8; const aDoc: TDocVariantData): boolean;
+var
+  reply: RawUtf8;
+begin
+  fLock.Lock;
+  try
+    Result := DoHandleCommand(aConnectionID, aCmd, aDoc, reply);
+  finally
+    fLock.UnLock;
+  end;
+  if reply <> '' then
+    SendTo(aConnectionID, reply);
 end;
 
 end.

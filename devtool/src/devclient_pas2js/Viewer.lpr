@@ -11,6 +11,7 @@ program Viewer;
 
 uses
   JS, Web, WebOrWorker, SysUtils,
+  NmWorlds.FrameHeader,
   NoMoreZombies.Protocol;
 
 const
@@ -24,6 +25,8 @@ const
   // same "physical bytes" meaning of SizeOf on a packed record as native
   // FPC does, so it is kept explicit here.
   RECORD_SIZE = 14;
+  // the only NoMoreZombies payload_version this viewer understands
+  PAYLOAD_VERSION = 1;
   PIXELS_PER_UNIT = 15;  // default scale until join to server
   VIEW_MARGIN = 0.95;    // the world fills 95% of the canvas, leaving a free border
   // id_infectstatus (resources/infection_status.json): 0 healthy,
@@ -56,24 +59,34 @@ var
                                      // at the end of the status line, which is
                                      // refreshed every frame
   HotData: array of TEntityUpdate;   // last hot snapshot (binary)
+  JoinedGame: NativeInt;             // id_game of the last successful join, 0 = none
   ColdData: TJSObject;               // id (as string) -> {name,species,...}
   FrameCount: NativeInt;
   PixelsPerUnit: Double;             // set at join from the world bounds
 
 // --- parsing binary frame ("hot" data) ---
-// same layout as NmWorlds.WsProtocol.pas on the server; no record count
-// in the payload: records = size of buffer / record size
-procedure ParseSnapshot(aBuffer: TJSArrayBuffer);
+// engine header (NmWorlds.FrameHeader), then the NoMoreZombies payload:
+// TEntityUpdate records (NoMoreZombies.Protocol), no record count:
+// records = (frame size - header_size) / record size.
+// False if the frame is dropped: unknown header, not a tick, or a frame
+// of another game (still in flight after a new join).
+function ParseSnapshot(aBuffer: TJSArrayBuffer): Boolean;
 var
   dv: TJSDataView;
+  header: TFrameHeader;
   count, i, off: NativeInt;
 begin
+  Result := False;
+  if not ReadFrameHeader(aBuffer, header) or
+     (header.FrameType <> FRAME_TYPE_TICK) or
+     (header.IdGame <> JoinedGame) then
+    Exit;
   dv := TJSDataView.new(aBuffer);
-  count := aBuffer.byteLength div RECORD_SIZE;
+  count := (aBuffer.byteLength - header.HeaderSize) div RECORD_SIZE;
   SetLength(HotData, count);
   for i := 0 to count - 1 do
   begin
-    off := i * RECORD_SIZE;
+    off := header.HeaderSize + i * RECORD_SIZE;
     HotData[i].EntityId := dv.getUint16(off, True);   // True = little-endian
     HotData[i].X := dv.getFloat32(off + 2, True);
     HotData[i].Y := dv.getFloat32(off + 6, True);
@@ -81,6 +94,7 @@ begin
     HotData[i].Health := dv.getUint8(off + 12);
     HotData[i].Heading := dv.getUint8(off + 13);
   end;
+  Result := True;
 end;
 
 // updates the local control state and the button label
@@ -125,28 +139,41 @@ begin
   SentGait := Gait;
 end;
 
-// --- parsing the full (cold+hot) snapshot sent on join ---
-// Format: {"game": N, "world": N, "sizeX": .., "sizeY": ..,
-// "creatures": [{id,name,species,infectStatus,controlState,x,y,z,health},
-// ...]} - see TWorld.BuildJoinSnapshotJson
-// on the server. Only the "cold" part is kept here (name, species,
-// infection status, control state): the hot part also arrives in the
-// binary frame at every tick, no need to duplicate it.
-procedure HandleJoinJson(const aJson: string);
+// --- parsing the reply to a successful join ---
+// Format: {"event":"join","ok":true,"game":N,"world":N,"kind":"..",
+// "payload_version":N,"game_start_at":"hh:mm","state":{"sizeX":..,
+// "sizeY":..,"creatures":[{id,name,species,infectStatus,controlState,
+// x,y,z,health},...]}} - see TGame.BuildJoinJson and
+// TGameOf_NoMoreZombies.DoAddJoinState on the server. Only the "cold"
+// part is kept here (name, species, infection status, control state): the
+// hot part also arrives in the binary frame at every tick, no need to
+// duplicate it.
+procedure HandleJoin(doc: TJSObject);
 var
-  doc, item: TJSObject;
+  state, item: TJSObject;
   creatures: TJSArray;
   i: NativeInt;
   idKey: string;
   sizeX, sizeY: Double;
 begin
-  doc := TJSObject(TJSJSON.parse(aJson));
-  creatures := TJSArray(doc['creatures']);
+  if (String(doc['kind']) <> 'NoMoreZombies') or
+     (NativeInt(doc['payload_version']) <> PAYLOAD_VERSION) then
+  begin
+    JoinedGame := 0;  // its frames would be misread: drop them
+    EventMsg := 'game ' + String(doc['game']) + ' is ' + String(doc['kind']) +
+      ' payload_version ' + String(doc['payload_version']) +
+      ': not supported by this viewer';
+    StatusEl.innerHTML := EventMsg;
+    Exit;
+  end;
+  JoinedGame := NativeInt(doc['game']);
+  state := TJSObject(doc['state']);
+  creatures := TJSArray(state['creatures']);
 
   // scale computed once per world: the whole bounds rectangle
   // (+-sizeX/2, +-sizeY/2) fits in the canvas, so every creature is visible
-  sizeX := Double(doc['sizeX']);
-  sizeY := Double(doc['sizeY']);
+  sizeX := Double(state['sizeX']);
+  sizeY := Double(state['sizeY']);
   if (sizeX > 0) and (sizeY > 0) then
   begin
     PixelsPerUnit := Canvas.width / sizeX;
@@ -170,10 +197,12 @@ begin
   EventMsg := '';    // the result of a previous command (e.g. failed join) no longer applies
 end;
 
-// server replies to commands: {"event":"control","ok":..,"id":..,"reason":..}
+// every text message from the server is an event:
+// {"event":"join","ok":true,...} (see HandleJoin)
+// or {"event":"join","ok":false,"game":..,"reason":..} (failed join)
+// or {"event":"control","ok":..,"id":..,"reason":..}
 // or {"event":"release","id":..}
-// or {"event":"join","ok":false,"game":..,"reason":..} (failed join;
-// a successful one arrives as a snapshot, without "event")
+// or {"event":"error","cmd":..,"reason":..} (command refused by the engine)
 procedure HandleEvent(doc: TJSObject);
 var
   ev: string;
@@ -196,8 +225,17 @@ begin
     EventMsg := 'control released';
   end
   else if ev = 'join' then
+  begin
+    if Boolean(doc['ok']) then
+    begin
+      HandleJoin(doc);
+      Exit;  // HandleJoin writes the status line
+    end;
     EventMsg := 'join failed for game ' + String(doc['game']) + ': ' +
       String(doc['reason']);
+  end
+  else if ev = 'error' then
+    EventMsg := 'error on "' + String(doc['cmd']) + '": ' + String(doc['reason']);
   StatusEl.innerHTML := EventMsg;
 end;
 
@@ -430,19 +468,19 @@ var
   msg: TJSMessageEvent;
   doc: TJSObject;
 begin
+  Result := True;
   msg := TJSMessageEvent(Event);
   if isString(msg.Data) then
   begin
-    // text: reply to a command ("event") or join snapshot
+    // text: always an event (join reply, reply to a command, error)
     doc := TJSObject(TJSJSON.parse(String(msg.Data)));
     if isString(doc['event']) then
-      HandleEvent(doc)
-    else
-      HandleJoinJson(String(msg.Data));
+      HandleEvent(doc);
   end
   else
   begin
-    ParseSnapshot(TJSArrayBuffer(msg.Data));
+    if not ParseSnapshot(TJSArrayBuffer(msg.Data)) then
+      Exit;  // dropped frame (see ParseSnapshot)
     Inc(FrameCount);
     StatusEl.innerHTML := 'connected - frames received: ' + IntToStr(FrameCount) +
       ' - entities tracked: ' + IntToStr(Length(HotData));

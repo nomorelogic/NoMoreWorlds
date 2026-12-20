@@ -93,9 +93,11 @@ function HeadingFromFixed(const aValue: Byte): Single; inline;
 {$ENDIF}
 
 {$IFNDEF PAS2JS}
-// Builds the binary payload of an entity snapshot.
-// No header/counter: just the sequence of fixed-length records.
-// The client gets the entity count from Length(payload) div SizeOf(TEntityUpdate).
+// Builds the binary payload of an entity snapshot (payload_version 1).
+// No counter: just the sequence of fixed-length records. On the wire it
+// follows the engine frame header (NmWorlds.FrameHeader): the client skips
+// header_size bytes and gets the entity count from
+// (frame length - header_size) div SizeOf(TEntityUpdate).
 // It lives here, next to the TEntityUpdate layout it serializes (used by
 // TGameManager.TickAll).
 // Server side only: it casts a pointer over memory, meaningless in the

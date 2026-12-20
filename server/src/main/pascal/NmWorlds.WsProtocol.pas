@@ -125,39 +125,41 @@ var
   cmd: RawUtf8;
   connID: THttpServerConnectionID;
   game: TGame;
-  handled: boolean;
+
+  // engine refusal: {"event":"error","cmd":..,"reason":..}; the content
+  // is not logged, it may contain private data (see Log.WsText)
+  procedure _ReplyError(const aReason: RawUtf8);
+  begin
+    fGameMgr.SendToClient(connID,
+      JsonEncode(['event', 'error', 'cmd', cmd, 'reason', aReason]));
+    TNmzLog.Add.Log(sllWarning, 'WS: % (cmd "%", % bytes) from connection %',
+      [aReason, cmd, Length(aJson), connID]);
+  end;
+
 begin
   {$IFDEF NMZ_LOG_WS_CONTENT}
   if NmzLogWsText then
     TNmzLog.Add.Log(sllDebug, 'WS in: conn % %', [Sender.Protocol.ConnectionID, aJson]);
   {$ENDIF}
   connID := Sender.Protocol.ConnectionID;
+  cmd := '';
   doc := _JsonFast(aJson);
-  cmd := DocVariantData(doc)^.GetValueOrDefault('cmd', '');
-  if cmd = 'join' then
-  begin
-    HandleJoinCommand(Sender, aJson);
-    Exit;
-  end;
-
-  // engine commands: 'leave' is reserved (not implemented yet), a game
-  // never receives it; '' = no "cmd" at all
-  handled := False;
-  if (cmd <> '') and (cmd <> 'leave') then
+  if DocVariantData(doc)^.IsObject then
+    cmd := DocVariantData(doc)^.GetValueOrDefault('cmd', '');
+  if cmd = '' then
+    _ReplyError('invalid message')   // not a JSON object, or no "cmd"
+  else if cmd = 'join' then
+    HandleJoinCommand(Sender, aJson)
+  else if cmd = 'leave' then
+    _ReplyError('not implemented')   // reserved by the engine
+  else
   begin
     game := fGameMgr.FindClientGame(connID);
     if game = nil then
-    begin
-      fGameMgr.SendToClient(connID,
-        JsonEncode(['event', cmd, 'ok', false, 'reason', 'join a game first']));
-      Exit;
-    end;
-    handled := game.HandleCommand(connID, cmd, DocVariantData(doc)^);
+      _ReplyError('join a game first')
+    else if not game.HandleCommand(connID, cmd, DocVariantData(doc)^) then
+      _ReplyError('unknown command');
   end;
-  if not handled then
-    // content is not logged: it may contain private data (see Log.WsText)
-    TNmzLog.Add.Log(sllWarning, 'WS: unrecognized JSON command (% bytes) from connection %',
-      [Length(aJson), connID]);
 end;
 
 procedure TWorldsWsProtocol.OnFrame(Sender: TWebSocketProcess;

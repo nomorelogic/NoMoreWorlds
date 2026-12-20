@@ -2107,6 +2107,57 @@ rtl.module("SysUtils",["System","JS"],function () {
     $mod.LongDayNames = $impl.DefaultLongDayNames.slice(0);
   };
 },[]);
+rtl.module("NmWorlds.FrameHeader",["System","JS"],function () {
+  "use strict";
+  var $mod = this;
+  this.FRAME_HEADER_VERSION = 1;
+  this.FRAME_HEADER_SIZE = 16;
+  this.FRAME_TYPE_TICK = 1;
+  this.FH_OFS_HEADER_VERSION = 0;
+  this.FH_OFS_FRAME_TYPE = 1;
+  this.FH_OFS_HEADER_SIZE = 2;
+  this.FH_OFS_ID_GAME = 4;
+  this.FH_OFS_GAME_TIME = 8;
+  rtl.recNewT(this,"TFrameHeader",function () {
+    this.HeaderVersion = 0;
+    this.FrameType = 0;
+    this.HeaderSize = 0;
+    this.IdGame = 0;
+    this.GameTime = 0.0;
+    this.$eq = function (b) {
+      return (this.HeaderVersion === b.HeaderVersion) && (this.FrameType === b.FrameType) && (this.HeaderSize === b.HeaderSize) && (this.IdGame === b.IdGame) && (this.GameTime === b.GameTime);
+    };
+    this.$assign = function (s) {
+      this.HeaderVersion = s.HeaderVersion;
+      this.FrameType = s.FrameType;
+      this.HeaderSize = s.HeaderSize;
+      this.IdGame = s.IdGame;
+      this.GameTime = s.GameTime;
+      return this;
+    };
+  });
+  this.ReadFrameHeader = function (aBuffer, aHeader) {
+    var Result = false;
+    var dv = null;
+    Result = false;
+    aHeader.HeaderVersion = 0;
+    aHeader.FrameType = 0;
+    aHeader.HeaderSize = 0;
+    aHeader.IdGame = 0;
+    aHeader.GameTime = 0;
+    if (aBuffer.byteLength < 16) return Result;
+    dv = new DataView(aBuffer);
+    if (dv.getUint8(0) !== 1) return Result;
+    aHeader.HeaderSize = dv.getUint16(2,true);
+    if ((aHeader.HeaderSize < 16) || (aHeader.HeaderSize > aBuffer.byteLength)) return Result;
+    aHeader.HeaderVersion = 1;
+    aHeader.FrameType = dv.getUint8(1);
+    aHeader.IdGame = dv.getUint32(4,true);
+    aHeader.GameTime = dv.getFloat64(8,true);
+    Result = true;
+    return Result;
+  };
+});
 rtl.module("NoMoreZombies.Protocol",["System"],function () {
   "use strict";
   var $mod = this;
@@ -2143,12 +2194,13 @@ rtl.module("NoMoreZombies.Protocol",["System"],function () {
     return Result;
   };
 });
-rtl.module("program",["System","JS","Web","weborworker","SysUtils","NoMoreZombies.Protocol"],function () {
+rtl.module("program",["System","JS","Web","weborworker","SysUtils","NmWorlds.FrameHeader","NoMoreZombies.Protocol"],function () {
   "use strict";
   var $mod = this;
   this.DEFAULT_PORT = "9001";
   this.WS_SUBPROTOCOL = "nomoreworlds";
   this.RECORD_SIZE = 14;
+  this.PAYLOAD_VERSION = 1;
   this.PIXELS_PER_UNIT = 15;
   this.VIEW_MARGIN = 0.95;
   this.INFECT_STATUS_INCUBATION = 1;
@@ -2175,20 +2227,25 @@ rtl.module("program",["System","JS","Web","weborworker","SysUtils","NoMoreZombie
   this.DriveBtns = [];
   this.EventMsg = "";
   this.HotData = [];
+  this.JoinedGame = 0;
   this.ColdData = null;
   this.FrameCount = 0;
   this.PixelsPerUnit = 0.0;
   this.ParseSnapshot = function (aBuffer) {
+    var Result = false;
     var dv = null;
+    var header = pas["NmWorlds.FrameHeader"].TFrameHeader.$new();
     var count = 0;
     var i = 0;
     var off = 0;
+    Result = false;
+    if (!pas["NmWorlds.FrameHeader"].ReadFrameHeader(aBuffer,header) || (header.FrameType !== 1) || (header.IdGame !== $mod.JoinedGame)) return Result;
     dv = new DataView(aBuffer);
-    count = rtl.trunc(aBuffer.byteLength / 14);
+    count = rtl.trunc((aBuffer.byteLength - header.HeaderSize) / 14);
     $mod.HotData = rtl.arraySetLength($mod.HotData,pas["NoMoreZombies.Protocol"].TEntityUpdate,count);
     for (var $l = 0, $end = count - 1; $l <= $end; $l++) {
       i = $l;
-      off = i * 14;
+      off = header.HeaderSize + (i * 14);
       $mod.HotData[i].EntityId = dv.getUint16(off,true);
       $mod.HotData[i].X = dv.getFloat32(off + 2,true);
       $mod.HotData[i].Y = dv.getFloat32(off + 6,true);
@@ -2196,6 +2253,8 @@ rtl.module("program",["System","JS","Web","weborworker","SysUtils","NoMoreZombie
       $mod.HotData[i].Health = dv.getUint8(off + 12);
       $mod.HotData[i].Heading = dv.getUint8(off + 13);
     };
+    Result = true;
+    return Result;
   };
   this.SetControlled = function (aId) {
     var i = 0;
@@ -2229,18 +2288,25 @@ rtl.module("program",["System","JS","Web","weborworker","SysUtils","NoMoreZombie
     $mod.SentTurn = turn;
     $mod.SentGait = $mod.Gait;
   };
-  this.HandleJoinJson = function (aJson) {
-    var doc = null;
+  this.HandleJoin = function (doc) {
+    var state = null;
     var item = null;
     var creatures = null;
     var i = 0;
     var idKey = "";
     var sizeX = 0.0;
     var sizeY = 0.0;
-    doc = JSON.parse(aJson);
-    creatures = doc["creatures"];
-    sizeX = rtl.getNumber(doc["sizeX"]);
-    sizeY = rtl.getNumber(doc["sizeY"]);
+    if ((("" + doc["kind"]) !== "NoMoreZombies") || (rtl.trunc(doc["payload_version"]) !== 1)) {
+      $mod.JoinedGame = 0;
+      $mod.EventMsg = "game " + ("" + doc["game"]) + " is " + ("" + doc["kind"]) + " payload_version " + ("" + doc["payload_version"]) + ": not supported by this viewer";
+      $mod.StatusEl.innerHTML = $mod.EventMsg;
+      return;
+    };
+    $mod.JoinedGame = rtl.trunc(doc["game"]);
+    state = doc["state"];
+    creatures = state["creatures"];
+    sizeX = rtl.getNumber(state["sizeX"]);
+    sizeY = rtl.getNumber(state["sizeY"]);
     if ((sizeX > 0) && (sizeY > 0)) {
       $mod.PixelsPerUnit = $mod.Canvas.width / sizeX;
       if (($mod.Canvas.height / sizeY) < $mod.PixelsPerUnit) $mod.PixelsPerUnit = $mod.Canvas.height / sizeY;
@@ -2268,7 +2334,13 @@ rtl.module("program",["System","JS","Web","weborworker","SysUtils","NoMoreZombie
     } else if (ev === "release") {
       $mod.SetControlled(0);
       $mod.EventMsg = "control released";
-    } else if (ev === "join") $mod.EventMsg = "join failed for game " + ("" + doc["game"]) + ": " + ("" + doc["reason"]);
+    } else if (ev === "join") {
+      if (!(doc["ok"] == false)) {
+        $mod.HandleJoin(doc);
+        return;
+      };
+      $mod.EventMsg = "join failed for game " + ("" + doc["game"]) + ": " + ("" + doc["reason"]);
+    } else if (ev === "error") $mod.EventMsg = 'error on "' + ("" + doc["cmd"]) + '": ' + ("" + doc["reason"]);
     $mod.StatusEl.innerHTML = $mod.EventMsg;
   };
   this.Draw = function (aTime) {
@@ -2435,14 +2507,13 @@ rtl.module("program",["System","JS","Web","weborworker","SysUtils","NoMoreZombie
     var Result = false;
     var msg = null;
     var doc = null;
+    Result = true;
     msg = Event;
     if (rtl.isString(msg.data)) {
       doc = JSON.parse("" + msg.data);
-      if (rtl.isString(doc["event"])) {
-        $mod.HandleEvent(doc)}
-       else $mod.HandleJoinJson("" + msg.data);
+      if (rtl.isString(doc["event"])) $mod.HandleEvent(doc);
     } else {
-      $mod.ParseSnapshot(msg.data);
+      if (!$mod.ParseSnapshot(msg.data)) return Result;
       $mod.FrameCount += 1;
       $mod.StatusEl.innerHTML = "connected - frames received: " + pas.SysUtils.IntToStr($mod.FrameCount) + " - entities tracked: " + pas.SysUtils.IntToStr(rtl.length($mod.HotData));
       if ($mod.EventMsg !== "") $mod.StatusEl.innerHTML = $mod.StatusEl.innerHTML + " - " + $mod.EventMsg;

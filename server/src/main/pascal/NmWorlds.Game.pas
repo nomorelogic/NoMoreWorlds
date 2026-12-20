@@ -104,7 +104,7 @@ type
     procedure DoTick(aDeltaSeconds: Single); virtual;
     // binary frame for the observers, '' = no frame (only if HasTick)
     function DoBuildTickPayload: RawByteString; virtual;
-    // adds the game part of the join reply
+    // fills the "state" object of the join reply (an empty object)
     procedure DoAddJoinState(var aState: TDocVariantData); virtual; abstract;
     // a client joined / left the game (already added / removed)
     procedure DoClientJoined(aConnectionID: THttpServerConnectionID); virtual;
@@ -128,6 +128,11 @@ type
     // manager reads it before creating the game)
     class function DefaultHasTick: boolean; virtual;
 
+    // version of the game's own data sent to the clients (binary payload
+    // and join "state"), sent once in the join reply as "payload_version".
+    // Default 1: a game increments it when it changes that format.
+    class function PayloadVersion: integer; virtual;
+
     constructor Create(const aData: TWorldData; aSendText: TGameSendText); virtual;
     destructor Destroy; override;
 
@@ -145,8 +150,15 @@ type
     // binary frame for the observers, '' = nothing to send
     function BuildTickPayload: RawByteString;
 
-    // JSON reply to a successful join
+    // JSON reply to a successful join:
+    // {"event":"join","ok":true,"game","world","kind","payload_version",
+    //  "game_start_at","state":{...}} - "state" filled by DoAddJoinState
     function BuildJoinJson: RawUtf8;
+
+    // game seconds since the start (elapsed_time * time_scale; time_scale
+    // is fixed for the life of a game). Read by the tick thread, the same
+    // one that advances the clock.
+    function GameTime: Double;
 
     // adds an observer client (no duplicates), then DoClientJoined
     procedure ClientJoined(aConnectionID: THttpServerConnectionID);
@@ -340,6 +352,11 @@ begin
   fIdGame := aValue;
 end;
 
+class function TGame.PayloadVersion: integer;
+begin
+  Result := 1;
+end;
+
 class function TGame.DefaultHasTick: boolean;
 begin
   Result := False;
@@ -459,18 +476,30 @@ end;
 
 function TGame.BuildJoinJson: RawUtf8;
 var
-  doc: TDocVariantData;
+  doc, state: TDocVariantData;
 begin
-  doc.InitFast(dvObject);
-  doc.AddValue('game', fIdGame);
-  doc.AddValue('world', fIdWorld);  // the template the game comes from
+  state.InitFast(dvObject);
   fLock.Lock;
   try
-    DoAddJoinState(doc);
+    DoAddJoinState(state);
   finally
     fLock.UnLock;
   end;
+  doc.InitFast(dvObject);
+  doc.AddValue('event', 'join');
+  doc.AddValue('ok', true);
+  doc.AddValue('game', fIdGame);
+  doc.AddValue('world', fIdWorld);  // the template the game comes from
+  doc.AddValue('kind', fWorldKind);
+  doc.AddValue('payload_version', PayloadVersion);
+  doc.AddValue('game_start_at', fGameStartAt);
+  doc.AddValue('state', variant(state));
   Result := doc.ToJson;
+end;
+
+function TGame.GameTime: Double;
+begin
+  Result := fElapsedTime * fTimeScale;
 end;
 
 procedure TGame.ClientJoined(aConnectionID: THttpServerConnectionID);

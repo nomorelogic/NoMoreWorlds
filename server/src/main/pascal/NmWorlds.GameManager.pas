@@ -27,7 +27,8 @@ uses
   NmWorlds.ServerUtils,
   NmWorlds.Log,
   NmWorlds.Game,
-  NmWorlds.Persistence;
+  NmWorlds.Persistence,
+  NmWorlds.FrameHeader;
 
 type
 
@@ -683,6 +684,8 @@ begin
       payload := w.BuildTickPayload;
       if payload = '' then
         Continue;  // the game has nothing to send
+      // engine header (16 bytes, see NmWorlds.FrameHeader) + game payload
+      payload := BuildFrameHeader(FRAME_TYPE_TICK, w.IdGame, w.GameTime) + payload;
       FrameInit(focBinary, payload, '', frame);
       frame.payload := payload;  // FrameInit does NOT do it (checked in
                                   // the source: it sets only the opcode and

@@ -127,6 +127,9 @@ type
       out aReply: RawUtf8): boolean; override;
   public
     class function DefaultHasTick: boolean; override;
+    // 1 = TEntityUpdate records (NoMoreZombies.Protocol) + join state
+    // with sizeX, sizeY, creatures
+    class function PayloadVersion: integer; override;
     constructor Create(const aData: TWorldData; aSendText: TGameSendText); override;
     destructor Destroy; override;
 
@@ -198,6 +201,11 @@ destructor TGameOf_NoMoreZombies.Destroy;
 begin
   fCreatures.Free;
   inherited Destroy;
+end;
+
+class function TGameOf_NoMoreZombies.PayloadVersion: integer;
+begin
+  Result := 1;
 end;
 
 class function TGameOf_NoMoreZombies.DefaultHasTick: boolean;

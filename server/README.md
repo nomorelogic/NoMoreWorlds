@@ -20,10 +20,12 @@ layout, so that the development tree is also a portable install.
 │   ├── log                   created by the server at runtime (not in git)
 │   │   └── 9001              - logs of the server listening on port 9001
 │   ├── share                 read-only resources
-│   │   └── NoMoreWorlds      - initial worlds, definitions
+│   │   └── NoMoreWorlds
+│   │       └── NoMoreZombies - initial worlds, definitions of this world kind
 │   ├── src                   server sources
 │   │   ├── main              - the server
-│   │   │   └── pascal        - pascal sources
+│   │   │   └── pascal        - pascal sources (engine)
+│   │   │       └── games     - one unit per world kind
 │   │   └── test              - test applications
 │   │       └── pascal        - pascal sources
 │   └── target                build output (created by the scripts)
@@ -122,6 +124,33 @@ else.
 | `patches/*.patch` | local patches to mORMot2, applied by `update_mormot.sh`; each one explains why it exists and when it can be deleted |
 | `update_mormot.sh` | maintainer tool: replaces `vendor/mORMot2` with the commit in `version.txt`, then applies the patches |
 | `upstream.git/` | git data of mORMot2, cache of `update_mormot.sh` (not in git) |
+
+## World kinds
+
+The engine (`NmWorlds.*` units) knows nothing about the rules of a game:
+each game is a *world kind*, a descendant of `TGame` (`NmWorlds.Game`).
+NoMoreZombies is the first one. To add a kind, e.g. `Chess`:
+
+1. Write `src/main/pascal/games/Chess.Game.pas` with the class
+   `TGameOf_Chess(TGame)`. It uses `NmWorlds.Game` only, never the
+   manager, and overrides the protected `Do*` methods (`DoLoadState`,
+   `DoSaveState`, `DoAddJoinState`, and as needed `DoTick`,
+   `DoBuildTickPayload`, `DoHandleCommand`, `DoClientJoined`,
+   `DoClientLeft`, `DoReportInfo`) and the class functions
+   `DefaultHasTick` and `PayloadVersion`. The `Do*` methods are called
+   with the game lock held: the derived class never takes it.
+2. Register it in the `initialization` section of the unit:
+   `RegisterWorldKind('Chess', TGameOf_Chess);`
+3. Add the unit to the `uses` clause of `ServerMain.pas`: only the units
+   listed there are linked (no path to add: `games/` is already in the
+   build scripts and in `ServerMain.lpi`).
+4. Put its templates in `share/NoMoreWorlds/Chess/world_NNNN.json` (the
+   folder name is the registered name, exact case): the package scripts
+   copy every folder of `share/NoMoreWorlds/`.
+
+The file formats (template, snapshot) and the messages (join reply, error
+event, binary frame header) are described in `NmWorlds.Persistence.pas`,
+`NmWorlds.Game.pas` and [Docs/nmzombies_protocol_flow.md](../Docs/nmzombies_protocol_flow.md).
 
 ## Requirements
 
@@ -267,7 +296,7 @@ Contents common to both packages:
 | Path | Content |
 |---|---|
 | `bin/nomoreworlds-server` | the server |
-| `share/NoMoreWorlds/` | the resource .json files (top level only) |
+| `share/NoMoreWorlds/<kind>/` | the resource .json files, one folder per world kind (e.g. `NoMoreZombies/`) |
 | `etc/NoMoreWorlds.cfg.example` | sample configuration |
 | `www/` | viewer: `index.html` and `Viewer.js` |
 | `README.txt` | `deploy/README.txt`: installation, Apache, startup |

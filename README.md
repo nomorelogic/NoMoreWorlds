@@ -40,7 +40,7 @@ change without notice between versions.
 
 The project is developed and debugged on GNU/Linux; FreeBSD and Windows are also supported target platforms.
 
-Current release is 0.1.1.
+Current release is 0.2.0.
 
 **Glossary**
 
@@ -56,7 +56,7 @@ Current release is 0.1.1.
 | Feature  | Description                                   |
 |----------|-----------------------------------------------|
 | Server   | Headless, authoritative game server to handle multiple creatures in multiple worlds |
-| Read-only resources | The `share/NoMoreWorlds/` folder contains both system files and world templates |
+| Read-only resources | The `share/NoMoreWorlds/` folder contains one folder per world kind (e.g. `NoMoreZombies/`) with its definitions and world templates |
 | Game snapshots      | Saved in the dedicated `data/` folder |
 | Interactive console | Once the server is running, an interactive console gives control over worlds and games |
 | Communication protocol| Using a single port, the NoMoreWorlds server handles three kinds of communication: 1) text, to send commands to games and creatures; 2) binary, used by the server to send high-frequency frame data to all clients; 3) (planned) a REST API to manage the server. |
@@ -130,7 +130,8 @@ involved are described in [server/README.md](server/README.md).
 ```
 
 The source tree is a portable install (`server/etc/portable`): the server
-uses `server/share/NoMoreWorlds` (resources), `server/languages`,
+uses `server/share/NoMoreWorlds` (resources, one folder per world kind),
+`server/languages`,
 `server/data` and `server/log`, and reads only `server/etc/NoMoreWorlds.cfg`
 (optional, not in git; copy `server/NoMoreWorlds.cfg.example`). The first
 lines printed at startup show the mode and the folders in use. Type `help`
@@ -148,7 +149,7 @@ same ones published on the Releases page:
   `~/.config` and data and logs in the standard locations.
 
 System install in `/opt` (replace `VERSION` with the name of the package
-folder, e.g. `NoMoreWorlds-0.1.1-x86_64-linux`):
+folder, e.g. `NoMoreWorlds-0.2.0-x86_64-linux`):
 
 ```bash
 sudo tar xzf VERSION.tar.gz -C /opt

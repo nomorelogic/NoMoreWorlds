@@ -19,6 +19,7 @@ Server.MaxGames=3
 ######################################
 # [File System]
 ######################################
+# resources: one folder per world kind, e.g. NoMoreZombies/world_NNNN.json
 # [default] = <install dir>/share/NoMoreWorlds (bin/../share/NoMoreWorlds)
 Fs.Resources=[default]
 # folder to create before the first start, writable by the server user

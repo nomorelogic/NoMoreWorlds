@@ -1,4 +1,4 @@
-NoMoreWorlds rel. 0.1.1 - deploy di test
+NoMoreWorlds rel. 0.2.0 - deploy di test
 =========================================
 
 Queste istruzioni sono per GNU/Linux e FreeBSD (x86_64).
@@ -34,15 +34,16 @@ Su FreeBSD c'è solo il pacchetto portatile:
       stesso contenuto e uso del pacchetto portatile Linux: nei comandi
       qui sotto scrivere freebsd al posto di linux.
 
-(VER è la versione, es. 0.1.1.)
+(VER è la versione, es. 0.2.0.)
 
 
 Contenuto dei pacchetti
 -----------------------
 Comune a entrambi i pacchetti:
   bin/nomoreworlds-server        il server
-  share/NoMoreWorlds/            risorse in sola lettura: mondi iniziali,
-                                 definizioni
+  share/NoMoreWorlds/            risorse in sola lettura: una cartella per
+                                 tipo di gioco (NoMoreZombies/) con i suoi
+                                 mondi iniziali e definizioni
   etc/NoMoreWorlds.cfg.example   file di configurazione completo di tutte
                                  le opzioni
   www/                           strumento di sviluppo: viewer (index.html,
@@ -107,7 +108,7 @@ nella nuova.
 Installazione di sistema in /opt
 --------------------------------
 Nei comandi, sostituire VERSIONE con il nome della cartella del pacchetto
-(es. NoMoreWorlds-0.1.1-x86_64-linux).
+(es. NoMoreWorlds-0.2.0-x86_64-linux).
 
   sudo tar xzf VERSIONE.tar.gz -C /opt
   sudo ln -sfn /opt/VERSIONE /opt/NoMoreWorlds

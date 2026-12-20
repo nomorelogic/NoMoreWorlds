@@ -6,6 +6,83 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Until 1.0.0, any version may break the protocol, the file formats or the
 configuration.
 
+## [0.2.0] - 2026-12-20
+
+The engine is separated from the game: NoMoreZombies is now a *world kind*,
+the first one, and others can be added without changing the engine. No new
+gameplay. This release breaks the file formats, the command line and the
+WebSocket protocol: see "Migration from 0.1.x" below.
+
+### Changed
+
+- Templates live in a folder per world kind:
+  `share/NoMoreWorlds/NoMoreZombies/world_NNNN.json`. The folder decides
+  the kind; `species.json` and `infection_status.json` moved there too.
+  `world_*.json` files left in `share/NoMoreWorlds/` are not loaded (the
+  server logs a warning).
+- A template is identified by world kind and id_world: command line
+  `--new <kind>/<id_world>` (e.g. `--new NoMoreZombies/8`) and console
+  command `new <kind>/<id_world>`. The kind is matched case-insensitively;
+  `--new 8` is refused. `--new all` starts the enabled worlds of every
+  compiled kind.
+- Template format: the game's own keys (`world_size_x`, `world_size_y`,
+  `creatures`) are nested under `"state"`; `started_at` renamed
+  `game_start_at`; new optional `has_tick` (default: the kind's default;
+  NoMoreZombies refuses `false`).
+- Snapshot format (`data/game_NNNNNN.json`): the values copied from the
+  template are grouped in a `"world"` object (`kind`, `id`, `game_start_at`,
+  `time_scale`, `has_tick`), followed by `id_game`, `description`,
+  `elapsed_time`, the new `created_at` and `saved_at` (UTC, ISO 8601) and
+  `"state"`. The template `status` is no longer saved.
+- A new game gets its own description: the template description followed
+  by `, created at YYYY/MM/DD, HH:NN:SS (UTC)`, so that games started from
+  the same template can be told apart.
+- Join reply: `{"event":"join","ok":true,"game","world","kind",
+  "payload_version","game_start_at","state":{...}}`, the game's data
+  (`sizeX`, `sizeY`, `creatures`) under `"state"`. Every text message sent
+  by the server now has an `"event"` key.
+- Every binary frame starts with a 16-byte little-endian header
+  (`SharedSources/NmWorlds.FrameHeader.pas`): `header_version`,
+  `frame_type` (1 = tick), `header_size`, `id_game` and `game_time` (game
+  seconds since the start), followed by the game payload (unchanged for
+  NoMoreZombies). Clients skip `header_size` bytes and drop the frames of
+  another game.
+- Commands refused by the engine are answered with
+  `{"event":"error","cmd":..,"reason":..}`: no game joined, unknown
+  command, `leave` (reserved, not implemented yet), invalid message.
+  Before, a command without a game got `{"event":<cmd>,"ok":false,...}` and
+  an unknown command got no reply.
+- The package scripts copy one resource folder per world kind (except
+  `trash/`).
+- Source structure: the engine and the game are in separate units.
+  `NmWorlds.Game` (abstract `TGame`, registry of world kinds),
+  `NmWorlds.GameManager` (`TGameManager`, was `TWorldManager`),
+  `NmWorlds.Persistence`; NoMoreZombies is `TGameOf_NoMoreZombies` in
+  `server/src/main/pascal/games/NoMoreZombies.Game.pas`, registered in its
+  `initialization` section. `GameProtocol.pas` renamed
+  `NoMoreZombies.Protocol.pas`.
+- Viewer updated for the new join reply, the frame header and the error
+  event.
+
+### Removed
+
+- The `day` key of templates and snapshots (never used: the current game
+  day can be derived from the game time).
+- `NmWorlds.World.pas` (split into the units above).
+
+### Migration from 0.1.x
+
+- Templates: move each `world_NNNN.json` into
+  `share/NoMoreWorlds/NoMoreZombies/`; move `world_size_x`, `world_size_y`
+  and `creatures` into a `"state"` object; rename `started_at` to
+  `game_start_at`; delete `day` and `elapsed_time`.
+- Snapshots of 0.1.x are discarded at load time (with a warning): finish
+  or drop the running games before upgrading, then start new ones.
+- Scripts and services: replace `--new <id_world>` with
+  `--new NoMoreZombies/<id_world>`.
+- Clients: read the join data under `"state"`, handle the `"error"` event
+  and skip the 16-byte header of the binary frames.
+
 ## [0.1.1] - 2026-12-15
 
 ### Added

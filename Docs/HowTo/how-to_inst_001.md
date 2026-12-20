@@ -16,7 +16,7 @@ We obviously recommend installing the latest available version.
 
 To obtain the package, you can download it directly from your browser at https://github.com/nomorelogic/NoMoreWorlds/releases
 
-Alternatively, you can use the following `wget` command, remembering to replace “VER” with the desired version (for example, “0.1.1”):
+Alternatively, you can use the following `wget` command, remembering to replace “VER” with the desired version (for example, “0.2.0”):
 
 ```bash
 wget https://github.com/nomorelogic/NoMoreWorlds/releases/download/vVER/NoMoreWorlds-VER-x86_64-linux-portable.tar.gz
@@ -28,13 +28,13 @@ wget https://github.com/nomorelogic/NoMoreWorlds/releases/download/vVER/NoMoreWo
 For example, the following command extracts the portable package to the user’s home directory:
 
 ```bash
-tar xzf NoMoreWorlds-0.1.1-x86_64-linux-portable.tar.gz -C ~
+tar xzf NoMoreWorlds-0.2.0-x86_64-linux-portable.tar.gz -C ~
 ```
 
 At this point, we can already start the server:
 
 ```bash
-~/NoMoreWorlds-0.1.1-x86_64-linux-portable/bin/nomoreworlds-server
+~/NoMoreWorlds-0.2.0-x86_64-linux-portable/bin/nomoreworlds-server
 ```
 
 

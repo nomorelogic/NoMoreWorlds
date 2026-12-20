@@ -42,7 +42,8 @@ Server.MaxGames=3
 # [File System]
 ######################################
 # Values: see "Folder values" above
-# resources = definitions and initial worlds (read-only, shared by all servers)
+# resources = definitions and initial worlds (read-only, shared by all servers),
+#   one folder per world kind: <resources>/NoMoreZombies/world_NNNN.json
 #   [default] portable:  <folder>/share/NoMoreWorlds
 #   [default] installed: the first one that exists among [ExePath]/resources
 #                        and [ExePath]/../share/NoMoreWorlds

@@ -470,7 +470,7 @@ initialization
   // Server configuration
   NmzConfig.InstallRoot := '';
   NmzConfig.Name := APP_NAME;
-  NmzConfig.Release := '0.1.1';
+  NmzConfig.Release := '0.2.0';
   NmzConfig.Descr := 'unknown';
   NmzConfig.Port := '9001';
   NmzConfig.DataStoreType := 'Fs';

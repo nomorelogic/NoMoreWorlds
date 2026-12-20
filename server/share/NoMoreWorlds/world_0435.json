@@ -1,13 +1,13 @@
-{ "id_world":435,
-  "description":"World 435, 750x750 (435 creatures)",
-  "status":0,
-  "world_size_x":750,
-  "world_size_y":750 ,
-  "day": 1,
-  "started_at": "08:00",
-  "time_scale":60,
-  "elapsed_time": 0,
-  "creatures": [
+{ "id_world": 435,
+  "description": "World 435, 750x750 (435 creatures)",
+  "status": 0,
+  "game_start_at": "08:00",
+  "time_scale": 60,
+  "has_tick": true,
+  "state": {
+    "world_size_x": 750,
+    "world_size_y": 750,
+    "creatures": [
                  {"id_creature":   1,  "x":-700,  "y":-700, "health":100, "id_species":0, "id_infectstatus":0, "control_state":1, "z":  0, "name":"#1, Creature"},
                  {"id_creature":   3,  "x":-700,  "y":-600, "health":100, "id_species":0, "id_infectstatus":2, "control_state":2, "z":  0, "name":"#3, Creature"},
                  {"id_creature":   5,  "x":-700,  "y":-500, "health":100, "id_species":0, "id_infectstatus":3, "control_state":2, "z":  0, "name":"#5, Creature"},
@@ -471,5 +471,6 @@
                  {"id_creature": 865,  "x": 700,  "y": 500, "health":100, "id_species":0, "id_infectstatus":3, "control_state":2, "z":  0, "name":"#865, Creature"},
                  {"id_creature": 867,  "x": 700,  "y": 600, "health":100, "id_species":0, "id_infectstatus":2, "control_state":2, "z":  0, "name":"#867, Creature"},
                  {"id_creature": 869,  "x": 700,  "y": 700, "health":100, "id_species":0, "id_infectstatus":0, "control_state":1, "z":  0, "name":"#869, Creature"}
-               ]
+                 ]
+  }
 }

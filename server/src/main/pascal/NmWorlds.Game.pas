@@ -44,19 +44,22 @@ type
   { TWorldData
     A world or a game as stored (template or snapshot): generic header,
     read by the engine, plus State, read only by the game.
-    Diff between template and snapshot: a template has IdGame = 0 and
-    ElapsedTime = 0. }
+    Template and snapshot have different file formats (see
+    NmWorlds.Persistence): a template has IdGame = 0, ElapsedTime = 0 and
+    no dates; Status is read from templates only. }
   TWorldData = record
     WorldKind: RawUtf8;     // registered name of the kind
     IdWorld: Cardinal;      // source template
     IdGame: Cardinal;       // 0 = template, not a game yet
-    Description: RawUtf8;
-    Status: Integer;        // 1 = enabled (used by --new all)
-    Day: Integer;
-    StartedAt: RawUtf8;     // 'hh:mm'
+    Description: RawUtf8;   // template: its own; game: set at creation
+    Status: Integer;        // template only: 1 = enabled (used by --new all)
+    GameStartAt: RawUtf8;   // game clock at the start, 'hh:mm'
     TimeScale: Double;      // game seconds per real second
     ElapsedTime: Double;    // real seconds elapsed in the game
     HasTick: boolean;       // False: DoTick/DoBuildTickPayload never called
+    HasTickGiven: boolean;  // False: has_tick missing, the kind's default applies
+    CreatedAt: TDateTime;   // UTC, game creation (0 in templates)
+    SavedAt: TDateTime;     // UTC, last save (0 in templates)
     State: variant;         // TDocVariant object, interpreted by the game only
   end;
   TWorldDataDynArray = array of TWorldData;
@@ -78,13 +81,12 @@ type
     fIdWorld: Cardinal;
     fIdGame: Cardinal;
     fDescription: RawUtf8;
-    fStatus: Integer;
-    // game time = day/started_at + elapsed * time_scale
-    fDay: Integer;
-    fStartedAt: RawUtf8;
+    // game time = game_start_at + elapsed * time_scale
+    fGameStartAt: RawUtf8;
     fTimeScale: Double;
     fElapsedTime: Double;   // real seconds elapsed in the game (advanced by Tick)
     fHasTick: boolean;
+    fCreatedAt: TDateTime;
     fClients: THttpServerConnectionIDDynArray;
     fClientsLock: TOSLock;
     fSendText: TGameSendText;
@@ -172,7 +174,8 @@ type
     // template does not use up an id_game
     property IdGame: Cardinal read fIdGame write SetIdGame;
     property Description: RawUtf8 read fDescription;
-    property Status: Integer read fStatus;
+    // UTC, game creation
+    property CreatedAt: TDateTime read fCreatedAt;
     // real seconds elapsed in the game
     property ElapsedTime: Double read fElapsedTime;
     property HasTick: boolean read fHasTick;
@@ -316,12 +319,11 @@ begin
   fIdWorld := aData.IdWorld;
   fIdGame := aData.IdGame;
   fDescription := aData.Description;
-  fStatus := aData.Status;
-  fDay := aData.Day;
-  fStartedAt := aData.StartedAt;
+  fGameStartAt := aData.GameStartAt;
   fTimeScale := aData.TimeScale;
   fElapsedTime := aData.ElapsedTime;
   fHasTick := aData.HasTick;
+  fCreatedAt := aData.CreatedAt;
   fSendText := aSendText;
   fLock.Init;
   fClientsLock.Init;
@@ -419,12 +421,13 @@ begin
     Result.IdWorld := fIdWorld;
     Result.IdGame := fIdGame;
     Result.Description := fDescription;
-    Result.Status := fStatus;
-    Result.Day := fDay;
-    Result.StartedAt := fStartedAt;
+    Result.GameStartAt := fGameStartAt;
     Result.TimeScale := fTimeScale;
     Result.ElapsedTime := fElapsedTime;
     Result.HasTick := fHasTick;
+    Result.HasTickGiven := True;
+    Result.CreatedAt := fCreatedAt;
+    Result.SavedAt := NowUtc;   // time of this copy = time of the save
     DoSaveState(state);
   finally
     fLock.UnLock;

@@ -1,13 +1,13 @@
-{ "id_world":8,
-  "description":"World 8, 300x300, 10 creatures",
-  "status":1,
-  "world_size_x":300,
-  "world_size_y":300 ,
-  "day": 1,
-  "started_at": "08:00",
-  "time_scale":60,
-  "elapsed_time": 0,
-  "creatures": [
+{ "id_world": 8,
+  "description": "World 8, 300x300, 10 creatures",
+  "status": 1,
+  "game_start_at": "08:00",
+  "time_scale": 60,
+  "has_tick": true,
+  "state": {
+    "world_size_x": 300,
+    "world_size_y": 300,
+    "creatures": [
                  {"id_creature":1,  "x":10,   "y":10,   "health":100, "id_species":0, "id_infectstatus":0, "control_state":1, "z":0,   "name":"#1, Human"},
                  {"id_creature":2,  "x":-100, "y":-100, "health":100, "id_species":0, "id_infectstatus":3, "control_state":2, "z":0,   "name":"#2, Zombie"}, 
                  {"id_creature":3,  "x":-30,  "y":-30,  "health":100, "id_species":0, "id_infectstatus":2, "control_state":2, "z":0,   "name":"#3, Zombie"}, 
@@ -18,5 +18,6 @@
                  {"id_creature":8,  "x":80,   "y":-80,  "health":100, "id_species":0, "id_infectstatus":1, "control_state":2, "z":0,   "name":"#8, Zombie"}, 
                  {"id_creature":9,  "x":90,   "y":90,   "health":100, "id_species":0, "id_infectstatus":3, "control_state":2, "z":0,   "name":"#9, Zombie"}, 
                  {"id_creature":10, "x":100,  "y":100,  "health":100, "id_species":0, "id_infectstatus":2, "control_state":2, "z":0,   "name":"#10, Zombie"}
-               ]
+                 ]
+  }
 }

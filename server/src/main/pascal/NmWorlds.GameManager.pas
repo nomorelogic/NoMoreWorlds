@@ -199,7 +199,8 @@ var
 begin
   Result := nil;
   data := AData;
-  // TRANSITIONAL: files do not carry the kind yet: the only registered one
+  // TRANSITIONAL: templates do not carry the kind yet (snapshots do):
+  // the only registered one
   kind := data.WorldKind;
   if kind = '' then
     kind := DefaultWorldKind;
@@ -210,8 +211,9 @@ begin
     Exit;
   end;
   data.WorldKind := registered;
-  // TRANSITIONAL: files do not carry has_tick yet: the kind's default
-  data.HasTick := gameClass.DefaultHasTick;
+  // has_tick missing in the template: the kind's default
+  if not data.HasTickGiven then
+    data.HasTick := gameClass.DefaultHasTick;
 
   Result := gameClass.Create(data, @SendToClient);
   try
@@ -265,6 +267,13 @@ var
 begin
   AData.IdGame := 0;
   AData.ElapsedTime := 0;   // a new game starts from time zero
+  // the game's own description: games from the same template must be
+  // distinguishable (id_game is the unique key, this is for people)
+  AData.CreatedAt := NowUtc;
+  if AData.Description <> '' then
+    AData.Description := AData.Description + ', ';
+  AData.Description := AData.Description + 'created at ' +
+    FormatDateTime('yyyy"/"mm"/"dd", "hh":"nn":"ss', AData.CreatedAt) + ' (UTC)';
   // state validated before using up an id_game
   Result := BuildGame(AData, FormatUtf8('initial world %', [AData.IdWorld]));
   if Result = nil then

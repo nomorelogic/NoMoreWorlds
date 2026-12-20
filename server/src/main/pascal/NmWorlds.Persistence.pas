@@ -23,6 +23,7 @@ uses
   mormot.core.os,
   mormot.core.log,
   mormot.core.variants,
+  mormot.core.datetime,
   mormot.db.sql,
   NmWorlds.Db,
   NmWorlds.ServerUtils,
@@ -173,42 +174,120 @@ begin
     TNmzLog.Add.Log(sllError, 'Fs: cannot rename % to %', [tmp, AFileName]);
 end;
 
-// generic header, shared by initial worlds and snapshots (same structure).
-// The game keys (State) are read by the game, not here.
-procedure ParseWorldHeader(const W: TDocVariantData; const AWhere: string;
+{ File formats (keys in this order when written).
+
+  Template, share/NoMoreWorlds/world_NNNN.json (flat, read-only):
+    id_world, description, status, game_start_at, time_scale,
+    has_tick (optional: the kind's default), state
+  Snapshot, data/game_NNNNNN.json:
+    world (object): kind, id, game_start_at, time_scale, has_tick
+           = values copied from the template at creation, the game
+             depends on them (the template may change later)
+    id_game, description, elapsed_time, created_at, saved_at, state
+  state = the game's own data, read only by the game (TGame.LoadState).
+  Dates: UTC, ISO 8601 with "Z". Unknown keys are ignored. }
+
+// the "state" object, required in both formats
+procedure ReadState(const ADoc: TDocVariantData; const AWhere: string;
   var AData: TWorldData);
+var
+  i: integer;
 begin
-  AData.IdWorld := ReqInt(W, 'id_world', 1, High(Cardinal), AWhere);
-  AData.Status := ReqInt(W, 'status', Low(Integer), High(Integer), AWhere);
-  AData.Description := OptStr(W, 'description', '');
-  AData.Day := OptInt(W, 'day', 1);
-  AData.StartedAt := OptStr(W, 'started_at', '08:00');
-  AData.TimeScale := OptFloat(W, 'time_scale', 1);
-  AData.ElapsedTime := OptFloat(W, 'elapsed_time', 0);
+  i := ADoc.GetValueIndex('state');
+  if (i < 0) or not _Safe(ADoc.Values[i])^.IsObject then
+    raise ENmzData.CreateFmt('%s: key "state" missing or not an object', [AWhere]);
+  AData.State := ADoc.Values[i];
 end;
 
-// reads a world file, initial world or snapshot (same structure): generic
-// header, id_game if present (0 otherwise) and the game state. Raises
-// ENmzData if the header is invalid (the state is validated by the game).
-// TRANSITIONAL: the game keys are still at the root of the file, so State
-// is the whole document; WorldKind and HasTick are left empty and resolved
-// by the manager.
-procedure ReadWorldFile(const AFileName: string; out AData: TWorldData);
+// optional has_tick: when missing, the manager applies the kind's default
+procedure ReadHasTick(const ADoc: TDocVariantData; const AWhere: string;
+  var AData: TWorldData);
+var
+  i: integer;
+begin
+  i := ADoc.GetValueIndex('has_tick');
+  AData.HasTickGiven := i >= 0;
+  if not AData.HasTickGiven then
+    Exit;
+  // a JSON boolean only (VariantToBoolean would also accept "yes", 1...)
+  if TVarData(ADoc.Values[i]).VType <> varBoolean then
+    raise ENmzData.CreateFmt('%s: key "has_tick" must be true or false', [AWhere]);
+  AData.HasTick := ADoc.Values[i];
+end;
+
+// optional UTC date, 0 if missing; raises if present but invalid
+function OptDate(const ADoc: TDocVariantData; const AName: RawUtf8;
+  const AWhere: string): TDateTime;
+var
+  txt: RawUtf8;
+begin
+  Result := 0;
+  if not ADoc.GetAsRawUtf8(AName, txt) or (txt = '') then
+    Exit;
+  Result := Iso8601ToDateTime(txt);
+  if Result = 0 then
+    raise ENmzData.CreateFmt('%s: key "%s" is not an ISO 8601 date', [AWhere, AName]);
+end;
+
+function DateToJson(ADate: TDateTime): RawUtf8;
+begin
+  if ADate = 0 then
+    Result := ''
+  else
+    Result := DateTimeToIso8601Text(ADate) + 'Z';
+end;
+
+procedure LoadJsonObject(const AFileName: string; out ADoc: TDocVariantData);
+begin
+  if not ADoc.InitJsonFromFile(AFileName, JSON_FAST) or not ADoc.IsObject then
+    raise ENmzData.CreateFmt('invalid file (must be a JSON object): %s', [AFileName]);
+end;
+
+// reads a template; raises ENmzData if invalid (the state is validated
+// by the game). WorldKind is left empty (TRANSITIONAL: resolved by the
+// manager until templates live in a folder per kind).
+procedure ReadTemplateFile(const AFileName: string; out AData: TWorldData);
 var
   doc: TDocVariantData;
-  idGame: Int64;
 begin
   AData := Default(TWorldData);
-  if not doc.InitJsonFromFile(AFileName, JSON_FAST) or not doc.IsObject then
-    raise ENmzData.CreateFmt('invalid file (must be a JSON object): %s', [AFileName]);
-  // optional id_game (missing in initial worlds): range check on the
-  // Int64 value, before storing it in the Cardinal
-  idGame := OptInt(doc, 'id_game', 0);
-  if (idGame < 0) or (idGame > High(Cardinal)) then
-    raise ENmzData.CreateFmt('%s: id_game out of range', [AFileName]);
-  AData.IdGame := idGame;
-  ParseWorldHeader(doc, AFileName, AData);
-  AData.State := variant(doc);
+  LoadJsonObject(AFileName, doc);
+  AData.IdWorld := ReqInt(doc, 'id_world', 1, High(Cardinal), AFileName);
+  AData.Status := ReqInt(doc, 'status', Low(Integer), High(Integer), AFileName);
+  AData.Description := OptStr(doc, 'description', '');
+  AData.GameStartAt := OptStr(doc, 'game_start_at', '08:00');
+  AData.TimeScale := OptFloat(doc, 'time_scale', 1);
+  ReadHasTick(doc, AFileName, AData);
+  ReadState(doc, AFileName, AData);
+end;
+
+// reads a game snapshot; raises ENmzData if invalid (the state is
+// validated by the game)
+procedure ReadSnapshotFile(const AFileName: string; out AData: TWorldData);
+var
+  doc: TDocVariantData;
+  world: PDocVariantData;
+  where: string;
+begin
+  AData := Default(TWorldData);
+  LoadJsonObject(AFileName, doc);
+  if not doc.GetAsObject('world', world) then
+    raise ENmzData.CreateFmt('%s: key "world" missing or not an object ' +
+      '(snapshot older than 0.2?)', [AFileName]);
+  where := AFileName + ' world';
+  AData.WorldKind := OptStr(world^, 'kind', '');
+  if AData.WorldKind = '' then
+    raise ENmzData.CreateFmt('%s: key "kind" missing', [where]);
+  AData.IdWorld := ReqInt(world^, 'id', 1, High(Cardinal), where);
+  AData.GameStartAt := OptStr(world^, 'game_start_at', '08:00');
+  AData.TimeScale := OptFloat(world^, 'time_scale', 1);
+  ReadHasTick(world^, where, AData);
+  AData.IdGame := ReqInt(doc, 'id_game', 1, High(Cardinal), AFileName);
+  AData.Description := OptStr(doc, 'description', '');
+  AData.ElapsedTime := OptFloat(doc, 'elapsed_time', 0);
+  AData.CreatedAt := OptDate(doc, 'created_at', AFileName);
+  AData.SavedAt := OptDate(doc, 'saved_at', AFileName);
+  ReadState(doc, AFileName, AData);
 end;
 
 // ids taken from the <APrefix>NNNN.json file names in ADir; files with an
@@ -246,28 +325,25 @@ begin
   end;
 end;
 
-// snapshot in a single file: the header with the same keys as the initial
-// world, plus id_game and the game state.
-// TRANSITIONAL: the game keys are written at the root of the file, after
-// the header (as the initial worlds still have them).
+// game snapshot, format described above ReadState
 function BuildGameJson(const AData: TWorldData): RawUtf8;
 var
-  doc: TDocVariantData;
-  state: PDocVariantData;
-  i: integer;
+  doc, world: TDocVariantData;
 begin
+  world.InitFast(dvObject);
+  world.AddValue('kind', AData.WorldKind);
+  world.AddValue('id', AData.IdWorld);
+  world.AddValue('game_start_at', AData.GameStartAt);
+  world.AddValue('time_scale', AData.TimeScale);
+  world.AddValue('has_tick', AData.HasTick);
   doc.InitFast(dvObject);
+  doc.AddValue('world', variant(world));
   doc.AddValue('id_game', AData.IdGame);
-  doc.AddValue('id_world', AData.IdWorld);
   doc.AddValue('description', AData.Description);
-  doc.AddValue('status', AData.Status);
-  doc.AddValue('day', AData.Day);
-  doc.AddValue('started_at', AData.StartedAt);
-  doc.AddValue('time_scale', AData.TimeScale);
   doc.AddValue('elapsed_time', AData.ElapsedTime);
-  state := _Safe(AData.State);
-  for i := 0 to state^.Count - 1 do
-    doc.AddValue(state^.Names[i], state^.Values[i]);
+  doc.AddValue('created_at', DateToJson(AData.CreatedAt));
+  doc.AddValue('saved_at', DateToJson(AData.SavedAt));
+  doc.AddValue('state', AData.State);
   Result := doc.ToJson('', '', jsonHumanReadable);
 end;
 
@@ -289,11 +365,10 @@ begin
   if not FileExists(fn) then
     Exit;
   try
-    ReadWorldFile(fn, AData);
+    ReadTemplateFile(fn, AData);
     if AData.IdWorld <> AIdWorld then
       raise ENmzData.CreateFmt('%s: id_world = %d does not match the file name',
         [fn, AData.IdWorld]);
-    AData.IdGame := 0;  // initial world: not a game yet
     Result := True;
   except
     on E: Exception do
@@ -341,9 +416,9 @@ begin
   if not FileExists(fn) then
     Exit;
   try
-    ReadWorldFile(fn, AData);
+    ReadSnapshotFile(fn, AData);
     if AData.IdGame <> AIdGame then
-      raise ENmzData.CreateFmt('%s: id_game = %d missing or not matching the file name',
+      raise ENmzData.CreateFmt('%s: id_game = %d does not match the file name',
         [fn, AData.IdGame]);
     Result := True;
   except

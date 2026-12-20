@@ -263,6 +263,9 @@ procedure TGameOf_NoMoreZombies.DoLoadState(const aState: TDocVariantData);
 var
   arr: PDocVariantData;
 begin
+  // without ticks the creatures would never move
+  if not HasTick then
+    raise ENmzData.Create('has_tick: false is not supported by NoMoreZombies');
   fSizeX := ReqFloat(aState, 'world_size_x', 'state');
   fSizeY := ReqFloat(aState, 'world_size_y', 'state');
   if (fSizeX <= 0) or (fSizeY <= 0) then

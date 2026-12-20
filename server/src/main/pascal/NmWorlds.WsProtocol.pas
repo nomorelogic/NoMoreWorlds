@@ -21,7 +21,7 @@ uses
   mormot.net.http,
   mormot.net.ws.core,
   mormot.net.ws.server,
-  NmWorlds.World,
+  NmWorlds.GameManager,
   NmWorlds.Game,
   NmWorlds.Log;
 
@@ -29,16 +29,16 @@ type
   { TWorldsWsProtocol
     The same WebSocket connection carries both text frames (JSON commands
     and events) and binary frames (high frequency entity stream, sent by
-    TWorldManager.TickAll, not from here). Frame.opcode tells how to
+    TGameManager.TickAll, not from here). Frame.opcode tells how to
     interpret each frame.
     The HTTP API (planned, same port) does not go through this class.
 
     Connection and disconnection are NOT handled in this unit: they are
     server-level events (TWebSocketServer.OnWebSocketConnect/
-    OnWebSocketDisconnect), not per-frame ones - see TWorldManager. }
+    OnWebSocketDisconnect), not per-frame ones - see TGameManager. }
   TWorldsWsProtocol = class(TWebSocketProtocolChat)
   private
-    fWorldMgr: TWorldManager;
+    fGameMgr: TGameManager;
   protected
     procedure OnFrame(Sender: TWebSocketProcess; const Frame: TWebSocketFrame);
     procedure HandleJoinCommand(Sender: TWebSocketProcess; const aJson: RawUtf8);
@@ -46,27 +46,27 @@ type
     // (and reserves leave), every other command goes to the client's game
     procedure HandleCommand(Sender: TWebSocketProcess; const aJson: RawUtf8);
   public
-    constructor Create(const aUri: RawUtf8; aWorldMgr: TWorldManager);
+    constructor Create(const aUri: RawUtf8; aGameMgr: TGameManager);
 
     // override required: the Clone inherited from TWebSocketProtocolChat
     // would build a plain TWebSocketProtocolChat for each new connection,
-    // losing fWorldMgr - checked in the mORMot2 source.
+    // losing fGameMgr - checked in the mORMot2 source.
     function Clone(const aClientUri: RawUtf8): TWebSocketProtocol; override;
   end;
 
 implementation
 
-constructor TWorldsWsProtocol.Create(const aUri: RawUtf8; aWorldMgr: TWorldManager);
+constructor TWorldsWsProtocol.Create(const aUri: RawUtf8; aGameMgr: TGameManager);
 begin
   // 'nomoreworlds' = value of the Sec-WebSocket-Protocol header
   inherited Create('nomoreworlds', aUri);
-  fWorldMgr := aWorldMgr;
+  fGameMgr := aGameMgr;
   OnIncomingFrame := @OnFrame;
 end;
 
 function TWorldsWsProtocol.Clone(const aClientUri: RawUtf8): TWebSocketProtocol;
 begin
-  Result := TWorldsWsProtocol.Create(aClientUri, fWorldMgr);
+  Result := TWorldsWsProtocol.Create(aClientUri, fGameMgr);
 end;
 
 procedure TWorldsWsProtocol.HandleJoinCommand(Sender: TWebSocketProcess;
@@ -95,25 +95,25 @@ begin
   // a client is in one game at a time: first remove it from wherever it
   // was (if it was already watching another game or joins again), then
   // add it to the new one
-  fWorldMgr.RemoveClientFromAllWorlds(connID);
+  fGameMgr.RemoveClientFromAllGames(connID);
 
   // id_game 0 = initial world, never a game
   if idGame > 0 then
-    game := fWorldMgr.FindGame(idGame)
+    game := fGameMgr.FindGame(idGame)
   else
     game := nil;
   if game = nil then
   begin
     // a successful join replies with the snapshot, a failed one with an
     // event, so the client is not left waiting without knowing
-    fWorldMgr.SendToClient(connID, JsonEncode(['event', 'join', 'ok', false,
+    fGameMgr.SendToClient(connID, JsonEncode(['event', 'join', 'ok', false,
       'game', idGame, 'reason', 'game ' + IntToStr(idGame) + ' not found']));
     TNmzLog.Add.Log(sllWarning, 'WS: join failed: game % not found (connID=%)', [idGame, connID]);
     Exit;
   end;
 
   game.ClientJoined(connID);
-  fWorldMgr.SendToClient(connID, game.BuildJoinJson);
+  fGameMgr.SendToClient(connID, game.BuildJoinJson);
   TNmzLog.Add.Log(sllInfo, 'WS: connection % joined game % (world %)',
     [connID, idGame, game.IdWorld]);
 end;
@@ -145,10 +145,10 @@ begin
   handled := False;
   if (cmd <> '') and (cmd <> 'leave') then
   begin
-    game := fWorldMgr.FindClientWorld(connID);
+    game := fGameMgr.FindClientGame(connID);
     if game = nil then
     begin
-      fWorldMgr.SendToClient(connID,
+      fGameMgr.SendToClient(connID,
         JsonEncode(['event', cmd, 'ok', false, 'reason', 'join a game first']));
       Exit;
     end;

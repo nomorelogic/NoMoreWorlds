@@ -23,7 +23,7 @@ uses
   mormot.net.ws.core,
   mormot.net.ws.server,
   NmWorlds.Db,
-  NmWorlds.World,
+  NmWorlds.GameManager,
   NmWorlds.WsProtocol,
   NmWorlds.Console,
   NmWorlds.ServerUtils,
@@ -37,17 +37,17 @@ type
     Metronome that drives the server ticks (~20 per second). }
   TTickThread = class(TThread)
   private
-    fWorldMgr: TWorldManager;
+    fGameMgr: TGameManager;
   protected
     procedure Execute; override;
   public
-    constructor Create(aWorldMgr: TWorldManager);
+    constructor Create(aGameMgr: TGameManager);
   end;
 
-constructor TTickThread.Create(aWorldMgr: TWorldManager);
+constructor TTickThread.Create(aGameMgr: TGameManager);
 begin
   inherited Create(False);
-  fWorldMgr := aWorldMgr;
+  fGameMgr := aGameMgr;
   FreeOnTerminate := False;
 end;
 
@@ -56,7 +56,7 @@ begin
   SetCurrentThreadName('tick');  // thread name, used in log lines
   while not Terminated do
   begin
-    fWorldMgr.TickAll;
+    fGameMgr.TickAll;
     Sleep(50);  // 20 Hz
   end;
 end;
@@ -119,7 +119,7 @@ var
   db: TNmDatabase;
   {$ENDIF}
   wsServer: TWebSocketServer;
-  worldMgr: TWorldManager;
+  gameMgr: TGameManager;
   protocol: TWorldsWsProtocol;
   ticker: TTickThread;
 begin
@@ -154,36 +154,36 @@ begin
         // (when NMZ_LOG_WS_CONTENT and level=debug)
         if NmzLogWsBinary then
           wsServer.Settings^.LogDetails := [logBinaryFrameContent];
-        worldMgr := TWorldManager.Create(wsServer);
+        gameMgr := TGameManager.Create(wsServer);
         try
-          wsServer.OnWebSocketConnect := @worldMgr.HandleClientConnect;
-          wsServer.OnWebSocketDisconnect := @worldMgr.HandleClientDisconnect;
+          wsServer.OnWebSocketConnect := @gameMgr.HandleClientConnect;
+          wsServer.OnWebSocketDisconnect := @gameMgr.HandleClientDisconnect;
 
-          protocol := TWorldsWsProtocol.Create('', worldMgr);
+          protocol := TWorldsWsProtocol.Create('', gameMgr);
           wsServer.WebSocketProtocols.Add(protocol);
 
           // load games as specified in parameters
           case startMode of
             smNew:
               if startId = 0 then
-                worldMgr.LoadActiveWorlds
+                gameMgr.LoadActiveWorlds
               else
-                worldMgr.CreateGame(startId);
+                gameMgr.CreateGame(startId);
             smResume:
               if startId = 0 then
-                worldMgr.LoadActiveGames
+                gameMgr.LoadActiveGames
               else
-                worldMgr.LoadGame(startId);
+                gameMgr.LoadGame(startId);
           end;
-          if worldMgr.WorldCount = 0 then
+          if gameMgr.GameCount = 0 then
             TNmzLog.Add.Log(sllWarning, 'no game running');
 
           TNmzLog.Add.Log(sllInfo, 'WebSocket listening on port %', [NmzConfig.Port]);
 
-          ticker := TTickThread.Create(worldMgr);
+          ticker := TTickThread.Create(gameMgr);
           try
             // run NoMoreWorlds command console (development/debug): "quit" to exit
-            RunConsole(worldMgr);
+            RunConsole(gameMgr);
           finally
             ticker.Terminate;
             ticker.WaitFor;
@@ -191,10 +191,10 @@ begin
           end;
         finally
           // free the server first: closing the open connections calls
-          // HandleClientDisconnect, which uses worldMgr. The outer
+          // HandleClientDisconnect, which uses gameMgr. The outer
           // wsServer.Free then finds nil and does nothing.
           FreeAndNil(wsServer);
-          worldMgr.Free;
+          gameMgr.Free;
         end;
       finally
         wsServer.Free;

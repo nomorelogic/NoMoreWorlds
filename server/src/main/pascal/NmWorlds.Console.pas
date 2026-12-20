@@ -23,12 +23,12 @@ interface
 uses
   SysUtils,
   mormot.core.base,
-  NmWorlds.World,
+  NmWorlds.GameManager,
   NmWorlds.Game,
   NmWorlds.I18n;
 
 // reads lines and executes commands until "quit" or until stdin is closed
-procedure RunConsole(AMgr: TWorldManager);
+procedure RunConsole(AMgr: TGameManager);
 
 implementation
 
@@ -88,7 +88,7 @@ begin
 end;
 
 // True if the game is running (in RAM)
-function IsRunning(AMgr: TWorldManager; AIdGame: Cardinal): boolean;
+function IsRunning(AMgr: TGameManager; AIdGame: Cardinal): boolean;
 var
   ids: TCardinalDynArray;
   i: integer;
@@ -101,7 +101,7 @@ begin
 end;
 
 // runs save or pause on every running game
-procedure ForEachGame(AMgr: TWorldManager; const ACmd: string);
+procedure ForEachGame(AMgr: TGameManager; const ACmd: string);
 var
   ids: TCardinalDynArray;
   i: integer;
@@ -117,7 +117,7 @@ begin
 end;
 
 // parses and executes one command line
-procedure ExecuteCommand(AMgr: TWorldManager; const ALine: string);
+procedure ExecuteCommand(AMgr: TGameManager; const ALine: string);
 var
   parts: TStringArray;
   cmd, arg: string;
@@ -135,7 +135,7 @@ begin
     WriteHelp
   else if cmd = 'list' then
   begin
-    if AMgr.WorldCount = 0 then
+    if AMgr.GameCount = 0 then
       WriteLn(rsConNoGames)
     else
       Write(AMgr.GamesReport);
@@ -162,7 +162,7 @@ begin
       if all then
       begin
         AMgr.LoadActiveGames;
-        WriteLn(Format(rsConGamesRunning, [AMgr.WorldCount]));
+        WriteLn(Format(rsConGamesRunning, [AMgr.GameCount]));
       end
       else
       begin
@@ -196,7 +196,7 @@ begin
     WriteLn(Format(rsConUnknownCmd, [cmd]));
 end;
 
-procedure RunConsole(AMgr: TWorldManager);
+procedure RunConsole(AMgr: TGameManager);
 var
   line: string;
 begin

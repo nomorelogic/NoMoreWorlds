@@ -35,7 +35,7 @@ type
   // AI takeover), not at every tick - it travels as JSON (join snapshot,
   // events) instead of bloating the high frequency packet. Heading instead
   // changes as often as the position, so it stays here.
-  // See TCreature in NmWorlds.World.pas for the actual "hot" data and
+  // See TCreature in NoMoreZombies.Game.pas for the actual "hot" data and
   // TControlState above for the possible values.
   TEntityUpdate = packed record
     EntityId: Word;
@@ -97,7 +97,7 @@ function HeadingFromFixed(const aValue: Byte): Single; inline;
 // No header/counter: just the sequence of fixed-length records.
 // The client gets the entity count from Length(payload) div SizeOf(TEntityUpdate).
 // It lives here, next to the TEntityUpdate layout it serializes (used by
-// TWorldManager.TickAll).
+// TGameManager.TickAll).
 // Server side only: it casts a pointer over memory, meaningless in the
 // pas2js JavaScript object model - and the viewer never builds packets,
 // it only receives them.

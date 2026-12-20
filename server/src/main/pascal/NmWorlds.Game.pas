@@ -193,9 +193,9 @@ function FindWorldKind(const aKind: RawUtf8; out aName: RawUtf8): TGameClass;
 
 function WorldKindCount: integer;
 
-// TRANSITIONAL (until files carry the kind): the only registered kind,
-// '' if there are none or more than one
-function DefaultWorldKind: RawUtf8;
+// registered name of kind number aIndex (0..WorldKindCount-1), in
+// registration order
+function WorldKindName(aIndex: integer): RawUtf8;
 
 
 // JSON reading helpers, for the engine and the games. AWhere: where the
@@ -265,12 +265,9 @@ begin
   Result := Length(WorldKinds);
 end;
 
-function DefaultWorldKind: RawUtf8;
+function WorldKindName(aIndex: integer): RawUtf8;
 begin
-  if Length(WorldKinds) = 1 then
-    Result := WorldKinds[0].Name
-  else
-    Result := '';
+  Result := WorldKinds[aIndex].Name;
 end;
 
 { JSON reading helpers }

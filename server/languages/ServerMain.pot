@@ -81,11 +81,11 @@ msgid "ERROR in command: %s: %s"
 msgstr ""
 
 #: nmworlds:i18n.rscongamestarted
-msgid "game %d started from world %d"
+msgid "game %d started from world %s"
 msgstr ""
 
 #: nmworlds:i18n.rsconworldfailed
-msgid "world %d: no game started - see the log"
+msgid "world %s: no game started - see the log"
 msgstr ""
 
 #: nmworlds:i18n.rscongamesrunning

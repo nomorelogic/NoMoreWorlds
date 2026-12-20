@@ -21,6 +21,7 @@ uses
   mormot.core.base,
   mormot.core.text,
   mormot.core.os,
+  mormot.core.unicode,
   mormot.core.log,
   mormot.core.variants,
   mormot.core.datetime,
@@ -52,14 +53,16 @@ type
     //            (at server startup); (future) on demand by client
     // note     : if AIds = [], loads all initial worlds (only the enabled
     //            ones, status = 1) or all game snapshots
+    // AKind    : wtWorld only, the registered name of the world kind
+    //            (templates are addressed by kind and id_world)
     // returns  : the loaded data; the caller builds the TGame instances
-    function DoLoadWorlds(const AWorldType: TWorldType; const AIds: TCardinalDynArray): TWorldDataDynArray; virtual; abstract;
+    function DoLoadWorlds(const AWorldType: TWorldType; const AKind: RawUtf8; const AIds: TCardinalDynArray): TWorldDataDynArray; virtual; abstract;
 
     // DoLoadWorldById: loads a single initial world or game snapshot
     //   wtWorld: called by TGameManager.CreateGame
     //   wtGame : called by TGameManager.LoadGame
     // returns  : False if not found (AData is then empty)
-    function DoLoadWorldById(const AWorldType: TWorldType; AId: Cardinal; out AData: TWorldData): boolean; virtual; abstract;
+    function DoLoadWorldById(const AWorldType: TWorldType; const AKind: RawUtf8; AId: Cardinal; out AData: TWorldData): boolean; virtual; abstract;
 
     // DoCreateWorld: reserves a new id in data storage
     //   wtWorld: new initial world (not supported on file system:
@@ -70,7 +73,7 @@ type
 
     // DoDropWorldById: removes a world/game from data storage
     // returns  : True if it existed and has been removed
-    function DoDropWorldById(const AWorldType: TWorldType; AId: Cardinal): boolean; virtual; abstract;
+    function DoDropWorldById(const AWorldType: TWorldType; const AKind: RawUtf8; AId: Cardinal): boolean; virtual; abstract;
 
     // DoSaveWorld: writes a world/game to data storage
     //   wtGame : the game snapshot (one per game, overwritten)
@@ -87,13 +90,14 @@ type
    private
       // resources/world_NNNN.json (4-digit id_world): one file per initial
       // world, with its creatures under the "creatures" key
-      function TemplateFileName(AIdWorld: Cardinal): string;
+      function TemplateDir(const AKind: RawUtf8): string;
+      function TemplateFileName(const AKind: RawUtf8; AIdWorld: Cardinal): string;
       // reads an initial world; False if missing or invalid (with a message)
-      function LoadTemplate(AIdWorld: Cardinal; out AData: TWorldData): boolean;
+      function LoadTemplate(const AKind: RawUtf8; AIdWorld: Cardinal; out AData: TWorldData): boolean;
       // AIds = []: all world_*.json files in resources. AOnlyEnabled: only
       // those with status = 1. An invalid world is skipped with a message,
       // the others are loaded anyway.
-      function LoadTemplates(const AIds: TCardinalDynArray; AOnlyEnabled: boolean): TWorldDataDynArray;
+      function LoadTemplates(const AKind: RawUtf8; const AIds: TCardinalDynArray; AOnlyEnabled: boolean): TWorldDataDynArray;
       // data/game_NNNNNN.json (6-digit id_game)
       function GameFileName(AIdGame: Cardinal): string;
       // reads a game snapshot; False if missing or invalid (with a message
@@ -105,13 +109,15 @@ type
       // 0 if the counter cannot be read or written
       function NextGameId: Cardinal;
    public
-      function DoLoadWorlds(const AWorldType: TWorldType; const AIds: TCardinalDynArray): TWorldDataDynArray; override;
+      // warns about templates left in the resources root (pre 0.2 layout)
+      constructor Create;
+      function DoLoadWorlds(const AWorldType: TWorldType; const AKind: RawUtf8; const AIds: TCardinalDynArray): TWorldDataDynArray; override;
 
-      function DoLoadWorldById(const AWorldType: TWorldType; AId: Cardinal; out AData: TWorldData): boolean; override;
+      function DoLoadWorldById(const AWorldType: TWorldType; const AKind: RawUtf8; AId: Cardinal; out AData: TWorldData): boolean; override;
 
       function DoCreateWorld(const AWorldType: TWorldType; const ADescription: RawUtf8): Cardinal; override;
 
-      function DoDropWorldById(const AWorldType: TWorldType; AId: Cardinal): boolean; override;
+      function DoDropWorldById(const AWorldType: TWorldType; const AKind: RawUtf8; AId: Cardinal): boolean; override;
 
       function DoSaveWorld(const AWorldType: TWorldType; const AData: TWorldData): boolean; override;
    end;
@@ -125,13 +131,13 @@ type
    public
       constructor Create;
    public
-      function DoLoadWorlds(const AWorldType: TWorldType; const AIds: TCardinalDynArray): TWorldDataDynArray; override;
+      function DoLoadWorlds(const AWorldType: TWorldType; const AKind: RawUtf8; const AIds: TCardinalDynArray): TWorldDataDynArray; override;
 
-      function DoLoadWorldById(const AWorldType: TWorldType; AId: Cardinal; out AData: TWorldData): boolean; override;
+      function DoLoadWorldById(const AWorldType: TWorldType; const AKind: RawUtf8; AId: Cardinal; out AData: TWorldData): boolean; override;
 
       function DoCreateWorld(const AWorldType: TWorldType; const ADescription: RawUtf8): Cardinal; override;
 
-      function DoDropWorldById(const AWorldType: TWorldType; AId: Cardinal): boolean; override;
+      function DoDropWorldById(const AWorldType: TWorldType; const AKind: RawUtf8; AId: Cardinal): boolean; override;
 
       function DoSaveWorld(const AWorldType: TWorldType; const AData: TWorldData): boolean; override;
    public
@@ -176,7 +182,8 @@ end;
 
 { File formats (keys in this order when written).
 
-  Template, share/NoMoreWorlds/world_NNNN.json (flat, read-only):
+  Template, share/NoMoreWorlds/<kind>/world_NNNN.json (flat, read-only;
+  the folder decides the kind):
     id_world, description, status, game_start_at, time_scale,
     has_tick (optional: the kind's default), state
   Snapshot, data/game_NNNNNN.json:
@@ -244,8 +251,7 @@ begin
 end;
 
 // reads a template; raises ENmzData if invalid (the state is validated
-// by the game). WorldKind is left empty (TRANSITIONAL: resolved by the
-// manager until templates live in a folder per kind).
+// by the game). WorldKind is set by the caller (from the folder).
 procedure ReadTemplateFile(const AFileName: string; out AData: TWorldData);
 var
   doc: TDocVariantData;
@@ -349,19 +355,43 @@ end;
 
 { TWorldPersistenceOnFs }
 
-function TWorldPersistenceOnFs.TemplateFileName(AIdWorld: Cardinal): string;
+constructor TWorldPersistenceOnFs.Create;
+var
+  ids: TCardinalDynArray;
 begin
-  Result := NmzConfig.ResDir + Format('world_%.4d.json', [AIdWorld]);
+  inherited Create;
+  ids := FileIds(NmzConfig.ResDir, 'world_');
+  if Length(ids) > 0 then
+    TNmzLog.Add.Log(sllWarning, 'Fs: % world_*.json in % not loaded: since 0.2 ' +
+      'templates go in a folder per world kind (e.g. NoMoreZombies/)',
+      [Length(ids), NmzConfig.ResDir]);
 end;
 
-function TWorldPersistenceOnFs.LoadTemplate(AIdWorld: Cardinal;
-  out AData: TWorldData): boolean;
+// AKind is the registered name (exact case: it is a folder name)
+function TWorldPersistenceOnFs.TemplateDir(const AKind: RawUtf8): string;
+var
+  kind: string;
+begin
+  // string variable, not inline concatenation: see the Windows
+  // RawByteString pitfall in FileIds
+  kind := Utf8ToString(AKind);
+  Result := NmzConfig.ResDir + kind + PathDelim;
+end;
+
+function TWorldPersistenceOnFs.TemplateFileName(const AKind: RawUtf8;
+  AIdWorld: Cardinal): string;
+begin
+  Result := TemplateDir(AKind) + Format('world_%.4d.json', [AIdWorld]);
+end;
+
+function TWorldPersistenceOnFs.LoadTemplate(const AKind: RawUtf8;
+  AIdWorld: Cardinal; out AData: TWorldData): boolean;
 var
   fn: string;
 begin
   AData := Default(TWorldData);
   Result := False;
-  fn := TemplateFileName(AIdWorld);
+  fn := TemplateFileName(AKind, AIdWorld);
   if not FileExists(fn) then
     Exit;
   try
@@ -369,6 +399,7 @@ begin
     if AData.IdWorld <> AIdWorld then
       raise ENmzData.CreateFmt('%s: id_world = %d does not match the file name',
         [fn, AData.IdWorld]);
+    AData.WorldKind := AKind;
     Result := True;
   except
     on E: Exception do
@@ -379,7 +410,7 @@ begin
   end;
 end;
 
-function TWorldPersistenceOnFs.LoadTemplates(const AIds: TCardinalDynArray;
+function TWorldPersistenceOnFs.LoadTemplates(const AKind: RawUtf8; const AIds: TCardinalDynArray;
   AOnlyEnabled: boolean): TWorldDataDynArray;
 var
   ids: TCardinalDynArray;
@@ -389,10 +420,10 @@ begin
   Result := nil;
   ids := AIds;
   if Length(ids) = 0 then
-    ids := FileIds(NmzConfig.ResDir, 'world_');
+    ids := FileIds(TemplateDir(AKind), 'world_');
   n := 0;
   for i := 0 to High(ids) do
-    if LoadTemplate(ids[i], data) and (not AOnlyEnabled or (data.Status = 1)) then
+    if LoadTemplate(AKind, ids[i], data) and (not AOnlyEnabled or (data.Status = 1)) then
     begin
       SetLength(Result, n + 1);
       Result[n] := data;
@@ -481,27 +512,27 @@ begin
   Result := n;
 end;
 
-function TWorldPersistenceOnFs.DoLoadWorlds(const AWorldType: TWorldType; const AIds: TCardinalDynArray): TWorldDataDynArray;
+function TWorldPersistenceOnFs.DoLoadWorlds(const AWorldType: TWorldType; const AKind: RawUtf8; const AIds: TCardinalDynArray): TWorldDataDynArray;
 begin
   Result := nil;
   case AWorldType of
     wtWorld:
       // AIds = []: all enabled worlds; otherwise the requested ones,
       // even if not enabled (explicit request)
-      Result := LoadTemplates(AIds, Length(AIds) = 0);
+      Result := LoadTemplates(AKind, AIds, Length(AIds) = 0);
     wtGame:
       Result := LoadSnapshots(AIds);
   end;
 end;
 
-function TWorldPersistenceOnFs.DoLoadWorldById(const AWorldType: TWorldType; AId: Cardinal; out AData: TWorldData): boolean;
+function TWorldPersistenceOnFs.DoLoadWorldById(const AWorldType: TWorldType; const AKind: RawUtf8; AId: Cardinal; out AData: TWorldData): boolean;
 begin
   AData := Default(TWorldData);
   Result := False;
   case AWorldType of
     wtWorld:
       // explicit id: loaded even if not enabled
-      Result := LoadTemplate(AId, AData);
+      Result := LoadTemplate(AKind, AId, AData);
     wtGame:
       Result := LoadSnapshot(AId, AData);
   end;
@@ -518,7 +549,7 @@ begin
   end;
 end;
 
-function TWorldPersistenceOnFs.DoDropWorldById(const AWorldType: TWorldType; AId: Cardinal): boolean;
+function TWorldPersistenceOnFs.DoDropWorldById(const AWorldType: TWorldType; const AKind: RawUtf8; AId: Cardinal): boolean;
 var
   fn: string;
 begin
@@ -562,7 +593,7 @@ begin
   fDb := nil;
 end;
 
-function TWorldPersistenceOnPg.DoLoadWorlds(const AWorldType: TWorldType; const AIds: TCardinalDynArray): TWorldDataDynArray;
+function TWorldPersistenceOnPg.DoLoadWorlds(const AWorldType: TWorldType; const AKind: RawUtf8; const AIds: TCardinalDynArray): TWorldDataDynArray;
 begin
   Result := nil;
   // NOTE for unfreezing: the code below must be rewritten to fill
@@ -611,7 +642,7 @@ begin
 
 end;
 
-function TWorldPersistenceOnPg.DoLoadWorldById(const AWorldType: TWorldType; AId: Cardinal; out AData: TWorldData): boolean;
+function TWorldPersistenceOnPg.DoLoadWorldById(const AWorldType: TWorldType; const AKind: RawUtf8; AId: Cardinal; out AData: TWorldData): boolean;
 begin
   AData := Default(TWorldData);
   Result := False;
@@ -700,7 +731,7 @@ begin
 
 end;
 
-function TWorldPersistenceOnPg.DoDropWorldById(const AWorldType: TWorldType; AId: Cardinal): boolean;
+function TWorldPersistenceOnPg.DoDropWorldById(const AWorldType: TWorldType; const AKind: RawUtf8; AId: Cardinal): boolean;
 begin
   result := False;
   Writeln('Not Yet Implemented: TWorldPersistenceOnPg.DoDropWorldById(', AWorldType, ',', AId, ');');

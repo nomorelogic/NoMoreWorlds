@@ -65,19 +65,21 @@ type
   TStartMode = (smNew, smResume);
 
 { Run parameters:
-    --new <id_world>    new game from world identified by id_world
-    --new all           new games for all enabled worlds
-    --resume <id_game>  resume a game identified by id_game
-    --resume all        resume all saved games
-    [no parameter]      same as: --new all
+    --new <kind>/<id_world>  new game from world id_world of that kind
+    --new all                new games for all enabled worlds (all kinds)
+    --resume <id_game>       resume a game identified by id_game
+    --resume all             resume all saved games
+    [no parameter]           same as: --new all
     AId = 0 means "all". Returns False on invalid parameters. }
-function ParseStartArgs(out AMode: TStartMode; out AId: Cardinal): boolean;
+function ParseStartArgs(out AMode: TStartMode; out AKind: RawUtf8;
+  out AId: Cardinal): boolean;
 var
   opt, val: string;
   n: Int64;
 begin
   Result := False;
   AMode := smNew;
+  AKind := '';
   AId := 0;
   if ParamCount = 0 then
     Exit(True);
@@ -92,9 +94,13 @@ begin
   else
     Exit;
 
-  val := LowerCase(ParamStr(2));
-  if val = 'all' then
+  val := ParamStr(2);
+  if LowerCase(val) = 'all' then
     Exit(True);
+
+  if AMode = smNew then
+    // a template is identified by kind and id_world: "--new 8" is refused
+    Exit(ParseWorldRef(val, AKind, AId));
 
   if not TryStrToInt64(val, n) or (n < 1) or (n > High(Cardinal)) then
     Exit;
@@ -104,16 +110,18 @@ end;
 
 procedure WriteUsage;
 begin
-  WriteLn('Usage: ', ExtractFileName(ParamStr(0)), ' [--new <id_world>|all | --resume <id_game>|all]');
-  WriteLn('  --new <id_world>    new game from world identified by id_world');
-  WriteLn('  --new all           new games for all enabled worlds');
-  WriteLn('  --resume <id_game>  resume a game identified by id_game');
-  WriteLn('  --resume all        resume all saved games');
-  WriteLn('  [no parameter]      same as: --new all');
+  WriteLn('Usage: ', ExtractFileName(ParamStr(0)), ' [--new <kind>/<id_world>|all | --resume <id_game>|all]');
+  WriteLn('  --new <kind>/<id_world>  new game from world id_world of that kind');
+  WriteLn('                           (e.g. --new NoMoreZombies/8)');
+  WriteLn('  --new all                new games for all enabled worlds');
+  WriteLn('  --resume <id_game>       resume a game identified by id_game');
+  WriteLn('  --resume all             resume all saved games');
+  WriteLn('  [no parameter]           same as: --new all');
 end;
 
 var
   startMode: TStartMode;
+  startKind: RawUtf8;
   startId: Cardinal;
   {$IFNDEF NMZ_DBPG_FREEZED}
   db: TNmDatabase;
@@ -124,7 +132,7 @@ var
   ticker: TTickThread;
 begin
   // parse start parameters
-  if not ParseStartArgs(startMode, startId) then
+  if not ParseStartArgs(startMode, startKind, startId) then
   begin
     WriteLn('Invalid parameters.');
     WriteUsage;
@@ -168,7 +176,7 @@ begin
               if startId = 0 then
                 gameMgr.LoadActiveWorlds
               else
-                gameMgr.CreateGame(startId);
+                gameMgr.CreateGame(startKind, startId);
             smResume:
               if startId = 0 then
                 gameMgr.LoadActiveGames

@@ -23,6 +23,7 @@ interface
 uses
   SysUtils,
   mormot.core.base,
+  mormot.core.unicode,
   NmWorlds.GameManager,
   NmWorlds.Game,
   NmWorlds.I18n;
@@ -43,7 +44,7 @@ procedure WriteHelp;
 begin
   WriteLn(rsConCommands);
   Line('list', rsConHelpList);
-  Line('new <id_world>', rsConHelpNew);
+  Line('new <kind>/<id_world>', rsConHelpNew);
   Line('resume <id_game>|all', rsConHelpResume);
   Line('save <id_game>|all', rsConHelpSave);
   Line('pause <id_game>|all', rsConHelpPause);
@@ -124,6 +125,7 @@ var
   id: Cardinal;
   all: boolean;
   world: TGame;
+  kind: RawUtf8;
 begin
   parts := ALine.Split([' ', #9], TStringSplitOptions.ExcludeEmpty);
   cmd := LowerCase(parts[0]);
@@ -140,24 +142,32 @@ begin
     else
       Write(AMgr.GamesReport);
   end
-  else if (cmd = 'new') or (cmd = 'resume') or (cmd = 'save') or
-          (cmd = 'pause') or (cmd = 'drop') then
+  else if cmd = 'new' then
   begin
-    if (Length(parts) <> 2) or not ParseIdOrAll(arg, id, all) or
-       (all and ((cmd = 'new') or (cmd = 'drop'))) then
+    // a template is identified by kind and id_world, e.g. NoMoreZombies/8
+    if (Length(parts) <> 2) or not ParseWorldRef(arg, kind, id) then
     begin
       WriteLn(Format(rsConBadParam, [cmd]));
       Exit;
     end;
-    if cmd = 'new' then
+    world := AMgr.CreateGame(kind, id);
+    if world <> nil then
+      // the registered name, not the one typed (case-insensitive)
+      WriteLn(Format(rsConGameStarted, [world.IdGame,
+        Utf8ToString(world.WorldKind) + '/' + IntToStr(world.IdWorld)]))
+    else
+      WriteLn(Format(rsConWorldFailed, [arg]));
+  end
+  else if (cmd = 'resume') or (cmd = 'save') or
+          (cmd = 'pause') or (cmd = 'drop') then
+  begin
+    if (Length(parts) <> 2) or not ParseIdOrAll(arg, id, all) or
+       (all and (cmd = 'drop')) then
     begin
-      world := AMgr.CreateGame(id);
-      if world <> nil then
-        WriteLn(Format(rsConGameStarted, [world.IdGame, id]))
-      else
-        WriteLn(Format(rsConWorldFailed, [id]));
-    end
-    else if cmd = 'resume' then
+      WriteLn(Format(rsConBadParam, [cmd]));
+      Exit;
+    end;
+    if cmd = 'resume' then
     begin
       if all then
       begin

@@ -51,8 +51,15 @@ echo "==> Compiling the viewer"
 copy_common() {
   mkdir -p "$1/bin" "$1/share/NoMoreWorlds" "$1/etc" "$1/www"
   cp "$OUT_DIR/nomoreworlds-server" "$1/bin/"
-  # resources: only the top-level .json files (no trash/)
-  cp "$RES_DIR"/*.json "$1/share/NoMoreWorlds/"
+  # resources: one folder per world kind (the folder decides the kind),
+  # only its .json files; trash/ is never packaged
+  for kind_dir in "$RES_DIR"/*/; do
+    kind="$(basename "$kind_dir")"
+    [ "$kind" = "trash" ] && continue
+    compgen -G "$kind_dir*.json" > /dev/null || continue
+    mkdir -p "$1/share/NoMoreWorlds/$kind"
+    cp "$kind_dir"*.json "$1/share/NoMoreWorlds/$kind/"
+  done
   cp "$SCRIPT_DIR/NoMoreWorlds.cfg.example" "$1/etc/"
   cp "$VIEWER_DIR/index.html" "$VIEWER_DIR/Viewer.js" "$1/www/"
   cp "$DEPLOY_DIR/README.txt" "$DEPLOY_DIR/LEGGIMI.txt" "$1/"

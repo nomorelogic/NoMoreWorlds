@@ -18,6 +18,7 @@ uses
   mormot.core.base,
   mormot.core.text,
   mormot.core.os,
+  mormot.core.unicode,
   mormot.core.log,
   mormot.core.variants,
   mormot.net.http,
@@ -66,6 +67,9 @@ type
     // returns the index of game AIdGame (-1 if not found).
     // To be called with fLock held
     function IndexOfGameLocked(AIdGame: Cardinal): integer;
+    // the registered name of AKind (case-insensitive); logs and returns
+    // False if the kind is not registered
+    function ResolveKind(const AKind, AWhat: RawUtf8; out AName: RawUtf8): boolean;
 
     // notifies the game's clients: {"event":AEvent,"game":N}
     procedure NotifyGameClients(AGame: TGame; const AEvent: RawUtf8);
@@ -79,13 +83,14 @@ type
     //   supported (file system: resources are read-only) or failed.
     function CreateWorld(const ADescription: RawUtf8): Cardinal;
 
-    // CreateGame: new game from the initial world AIdWorld (--new <id_world>):
-    //   new id_game from data storage, then registered into RAM.
+    // CreateGame: new game from the initial world (AKind, AIdWorld)
+    //   (--new <kind>/<id_world>): new id_game from data storage, then
+    //   registered into RAM. AKind is matched case-insensitively.
     //   Returns the TGame instance, nil if the world is not found or failed.
-    function CreateGame(AIdWorld: Cardinal): TGame;
+    function CreateGame(const AKind: RawUtf8; AIdWorld: Cardinal): TGame;
 
     // DropWorld: not supported on file system (resources are read-only)
-    function DropWorld(AIdWorld: Cardinal): boolean;
+    function DropWorld(const AKind: RawUtf8; AIdWorld: Cardinal): boolean;
 
     // DropGame: removes the game from RAM (if there) and deletes its
     //   snapshot (if any); works on a paused game too. Clients are notified
@@ -103,7 +108,8 @@ type
     //   running (no state lost). Resume it with LoadGame (--resume).
     function PauseGame(AIdGame: Cardinal): boolean;
 
-    function FindWorld(AIdWorld: Cardinal): TGame;
+    // the first game in RAM started from the initial world (AKind, AIdWorld)
+    function FindWorld(const AKind: RawUtf8; AIdWorld: Cardinal): TGame;
 
     // the game AIdGame in RAM, nil if not found (used by the join)
     function FindGame(AIdGame: Cardinal): TGame;
@@ -121,12 +127,13 @@ type
     //   starting a new game from it: same as CreateGame.
     //   (may be removed)
     // LoadGame: resumes game AValue (--resume <id_game>)
-    procedure LoadWorld(const AValue: Cardinal);
+    procedure LoadWorld(const AKind: RawUtf8; const AValue: Cardinal);
     procedure LoadGame(const AValue: Cardinal);
 
     // to be called once at server startup:
     // LoadActiveWorlds: a new game for each enabled initial world
-    //   (status = 1) - parameter --new all, or no parameter
+    //   (status = 1) of every registered kind - parameter --new all,
+    //   or no parameter
     // LoadActiveGames: resumes all saved games - --resume all
     procedure LoadActiveWorlds;
     procedure LoadActiveGames;
@@ -162,7 +169,32 @@ type
   end;
 
 
+// parses an initial world reference "<kind>/<id_world>" (command line,
+// console); the kind is not checked here (see TGameManager.CreateGame)
+function ParseWorldRef(const AText: string; out AKind: RawUtf8;
+  out AIdWorld: Cardinal): boolean;
+
 implementation
+
+function ParseWorldRef(const AText: string; out AKind: RawUtf8;
+  out AIdWorld: Cardinal): boolean;
+var
+  p: integer;
+  n: Int64;
+begin
+  Result := False;
+  AKind := '';
+  AIdWorld := 0;
+  p := Pos('/', AText);
+  if p <= 1 then
+    Exit;
+  if not TryStrToInt64(Copy(AText, p + 1, MaxInt), n) or
+     (n < 1) or (n > High(Cardinal)) then
+    Exit;
+  AKind := StringToUtf8(Copy(AText, 1, p - 1));
+  AIdWorld := n;
+  Result := True;
+end;
 
 { TGameManager }
 
@@ -199,11 +231,7 @@ var
 begin
   Result := nil;
   data := AData;
-  // TRANSITIONAL: templates do not carry the kind yet (snapshots do):
-  // the only registered one
-  kind := data.WorldKind;
-  if kind = '' then
-    kind := DefaultWorldKind;
+  kind := data.WorldKind;   // template: from its folder; snapshot: "world"."kind"
   gameClass := FindWorldKind(kind, registered);
   if gameClass = nil then
   begin
@@ -275,7 +303,7 @@ begin
   AData.Description := AData.Description + 'created at ' +
     FormatDateTime('yyyy"/"mm"/"dd", "hh":"nn":"ss', AData.CreatedAt) + ' (UTC)';
   // state validated before using up an id_game
-  Result := BuildGame(AData, FormatUtf8('initial world %', [AData.IdWorld]));
+  Result := BuildGame(AData, FormatUtf8('initial world %/%', [AData.WorldKind, AData.IdWorld]));
   if Result = nil then
     Exit;
   newIdGame := fPersist.DoCreateWorld(wtGame, AData.Description);
@@ -295,14 +323,25 @@ begin
   Result := fPersist.DoCreateWorld(wtWorld, ADescription);
 end;
 
-function TGameManager.CreateGame(AIdWorld: Cardinal): TGame;
+function TGameManager.ResolveKind(const AKind, AWhat: RawUtf8;
+  out AName: RawUtf8): boolean;
+begin
+  Result := FindWorldKind(AKind, AName) <> nil;
+  if not Result then
+    TNmzLog.Add.Log(sllWarning, 'World: % - unknown world kind "%"', [AWhat, AKind]);
+end;
+
+function TGameManager.CreateGame(const AKind: RawUtf8; AIdWorld: Cardinal): TGame;
 var
   data: TWorldData;
+  kind: RawUtf8;
 begin
   Result := nil;
-  if not fPersist.DoLoadWorldById(wtWorld, AIdWorld, data) then
+  if not ResolveKind(AKind, FormatUtf8('initial world %/%', [AKind, AIdWorld]), kind) then
+    Exit;
+  if not fPersist.DoLoadWorldById(wtWorld, kind, AIdWorld, data) then
   begin
-    TNmzLog.Add.Log(sllWarning, 'World: initial world % not found', [AIdWorld]);
+    TNmzLog.Add.Log(sllWarning, 'World: initial world %/% not found', [kind, AIdWorld]);
     Exit;
   end;
   Result := StartGame(data);
@@ -311,14 +350,20 @@ end;
 procedure TGameManager.LoadActiveWorlds;
 var
   datas: TWorldDataDynArray;
-  i, started: integer;
+  k, i, started, enabled: integer;
 begin
-  datas := fPersist.DoLoadWorlds(wtWorld, []);   // [] = all enabled worlds
   started := 0;
-  for i := 0 to High(datas) do
-    if StartGame(datas[i]) <> nil then
-      Inc(started);
-  TNmzLog.Add.Log(sllInfo, 'World: new games started: % of % enabled worlds', [started, Length(datas)]);
+  enabled := 0;
+  for k := 0 to WorldKindCount - 1 do
+  begin
+    // [] = all enabled worlds of this kind
+    datas := fPersist.DoLoadWorlds(wtWorld, WorldKindName(k), []);
+    Inc(enabled, Length(datas));
+    for i := 0 to High(datas) do
+      if StartGame(datas[i]) <> nil then
+        Inc(started);
+  end;
+  TNmzLog.Add.Log(sllInfo, 'World: new games started: % of % enabled worlds', [started, enabled]);
 end;
 
 procedure TGameManager.LoadActiveGames;
@@ -326,7 +371,7 @@ var
   datas: TWorldDataDynArray;
   i, resumed: integer;
 begin
-  datas := fPersist.DoLoadWorlds(wtGame, []);    // [] = all game snapshots
+  datas := fPersist.DoLoadWorlds(wtGame, '', []);    // [] = all game snapshots
   resumed := 0;
   for i := 0 to High(datas) do
     if RegisterWorld(datas[i]) <> nil then
@@ -334,9 +379,12 @@ begin
   TNmzLog.Add.Log(sllInfo, 'World: games resumed: % of % snapshots', [resumed, Length(datas)]);
 end;
 
-function TGameManager.DropWorld(AIdWorld: Cardinal): boolean;
+function TGameManager.DropWorld(const AKind: RawUtf8; AIdWorld: Cardinal): boolean;
+var
+  kind: RawUtf8;
 begin
-  result := fPersist.DoDropWorldById(wtWorld, AIdWorld);
+  Result := ResolveKind(AKind, FormatUtf8('drop of initial world %/%', [AKind, AIdWorld]), kind) and
+    fPersist.DoDropWorldById(wtWorld, kind, AIdWorld);
 end;
 
 function TGameManager.IndexOfGameLocked(AIdGame: Cardinal): integer;
@@ -430,13 +478,13 @@ begin
   finally
     fLock.UnLock;
   end;
-  if fPersist.DoDropWorldById(wtGame, AIdGame) then
+  if fPersist.DoDropWorldById(wtGame, '', AIdGame) then
     Result := True;
   if not Result then
     TNmzLog.Add.Log(sllWarning, 'World: game % found neither in RAM nor on disk', [AIdGame]);
 end;
 
-function TGameManager.FindWorld(AIdWorld: Cardinal): TGame;
+function TGameManager.FindWorld(const AKind: RawUtf8; AIdWorld: Cardinal): TGame;
 var
   i: integer;
 begin
@@ -444,7 +492,8 @@ begin
   try
     Result := nil;
     for i := 0 to fGames.Count - 1 do
-      if TGame(fGames[i]).IdWorld = aIdWorld then
+      if (TGame(fGames[i]).IdWorld = aIdWorld) and
+         IdemPropNameU(TGame(fGames[i]).WorldKind, AKind) then
       begin
         Result := TGame(fGames[i]);
         Break;
@@ -515,16 +564,16 @@ begin
   end;
 end;
 
-procedure TGameManager.LoadWorld(const AValue: Cardinal);
+procedure TGameManager.LoadWorld(const AKind: RawUtf8; const AValue: Cardinal);
 begin
-  CreateGame(AValue);
+  CreateGame(AKind, AValue);
 end;
 
 procedure TGameManager.LoadGame(const AValue: Cardinal);
 var
   data: TWorldData;
 begin
-  if fPersist.DoLoadWorldById(wtGame, AValue, data) then
+  if fPersist.DoLoadWorldById(wtGame, '', AValue, data) then
     RegisterWorld(data)
   else
     TNmzLog.Add.Log(sllWarning, 'World: game % not found', [AValue]);

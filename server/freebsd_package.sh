@@ -68,8 +68,15 @@ rm -rf "$OUT_DIR/package"
 mkdir -p "$PORTABLE_DIR/bin" "$PORTABLE_DIR/share/NoMoreWorlds" \
   "$PORTABLE_DIR/etc" "$PORTABLE_DIR/www" "$PORTABLE_DIR/languages"
 cp "$OUT_DIR/nomoreworlds-server" "$PORTABLE_DIR/bin/"
-# resources: only the top-level .json files (no trash/)
-cp "$RES_DIR"/*.json "$PORTABLE_DIR/share/NoMoreWorlds/"
+# resources: one folder per world kind (the folder decides the kind),
+# only its .json files; trash/ is never packaged
+for kind_dir in "$RES_DIR"/*/; do
+  kind="$(basename "$kind_dir")"
+  [ "$kind" = "trash" ] && continue
+  compgen -G "$kind_dir*.json" > /dev/null || continue
+  mkdir -p "$PORTABLE_DIR/share/NoMoreWorlds/$kind"
+  cp "$kind_dir"*.json "$PORTABLE_DIR/share/NoMoreWorlds/$kind/"
+done
 cp "$SCRIPT_DIR/NoMoreWorlds.cfg.example" "$SCRIPT_DIR/etc/portable" "$PORTABLE_DIR/etc/"
 cp "$LANG_DIR"/*.mo "$PORTABLE_DIR/languages/"
 cp "$VIEWER_DIR/index.html" "$VIEWER_DIR/Viewer.js" "$PORTABLE_DIR/www/"

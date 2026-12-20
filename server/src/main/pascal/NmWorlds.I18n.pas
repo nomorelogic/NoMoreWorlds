@@ -52,8 +52,8 @@ resourcestring
   rsConStdinClosed  = 'stdin closed: stopping the server';
   rsConCmdError     = 'ERROR in command: %s: %s';
   // immediate replies to the game commands (details go to the log)
-  rsConGameStarted  = 'game %d started from world %d';
-  rsConWorldFailed  = 'world %d: no game started - see the log';
+  rsConGameStarted  = 'game %d started from world %s';
+  rsConWorldFailed  = 'world %s: no game started - see the log';
   rsConGamesRunning = 'games running: %d';
   rsConGameDone     = 'game %d: done';
   rsConGameFailed   = 'game %d: failed - see the log';

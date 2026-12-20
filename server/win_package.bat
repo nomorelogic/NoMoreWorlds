@@ -71,8 +71,14 @@ if exist "%OUT_DIR%\package\" rmdir /s /q "%OUT_DIR%\package"
 for %%D in (bin share\NoMoreWorlds etc www languages) do mkdir "%PKG_DIR%\%%D" || goto :copy_failed
 
 copy /y "%OUT_DIR%\%EXE_NAME%" "%PKG_DIR%\bin\" >nul || goto :copy_failed
-rem resources: only the top-level .json files (no trash\)
-copy /y "%RES_DIR%\*.json" "%PKG_DIR%\share\NoMoreWorlds\" >nul || goto :copy_failed
+rem resources: one folder per world kind (the folder decides the kind),
+rem only its .json files; trash\ is never packaged
+for /d %%K in ("%RES_DIR%\*") do (
+  if /i not "%%~nxK"=="trash" if exist "%%K\*.json" (
+    mkdir "%PKG_DIR%\share\NoMoreWorlds\%%~nxK" || goto :copy_failed
+    copy /y "%%K\*.json" "%PKG_DIR%\share\NoMoreWorlds\%%~nxK\" >nul || goto :copy_failed
+  )
+)
 copy /y "%SCRIPT_DIR%\NoMoreWorlds.cfg.example" "%PKG_DIR%\etc\" >nul || goto :copy_failed
 copy /y "%SCRIPT_DIR%\etc\portable" "%PKG_DIR%\etc\" >nul || goto :copy_failed
 copy /y "%LANG_DIR%\*.mo" "%PKG_DIR%\languages\" >nul || goto :copy_failed

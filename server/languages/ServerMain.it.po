@@ -86,12 +86,12 @@ msgid "ERROR in command: %s: %s"
 msgstr "ERRORE nel comando: %s: %s"
 
 #: nmworlds:i18n.rscongamestarted
-msgid "game %d started from world %d"
-msgstr "partita %d avviata dal mondo %d"
+msgid "game %d started from world %s"
+msgstr "partita %d avviata dal mondo %s"
 
 #: nmworlds:i18n.rsconworldfailed
-msgid "world %d: no game started - see the log"
-msgstr "mondo %d: nessuna partita avviata - vedi il log"
+msgid "world %s: no game started - see the log"
+msgstr "mondo %s: nessuna partita avviata - vedi il log"
 
 #: nmworlds:i18n.rscongamesrunning
 msgid "games running: %d"
